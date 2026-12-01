@@ -9,10 +9,16 @@ import '../../models/problem_report_model.dart';
 
 /// Tarjeta común del dashboard con miniatura, metadatos técnicos e insignias.
 class ReportCard extends StatelessWidget {
-  const ReportCard({required this.report, required this.onTap, super.key});
+  const ReportCard({
+    required this.report,
+    required this.onTap,
+    this.onMarkResolved,
+    super.key,
+  });
 
   final ProblemReportModel report;
   final VoidCallback onTap;
+  final VoidCallback? onMarkResolved;
 
   @override
   Widget build(BuildContext context) {
@@ -45,11 +51,24 @@ class ReportCard extends StatelessWidget {
                             style: AppTextStyles.title,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        const Icon(
-                          Icons.chevron_right_rounded,
-                          color: AppColors.textSecondary,
-                        ),
+                        if (onMarkResolved != null) ...<Widget>[
+                          const SizedBox(width: 4),
+                          IconButton(
+                            tooltip: 'Marcar como resuelto',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: onMarkResolved,
+                            icon: const Icon(
+                              Icons.check_circle_outline_rounded,
+                              color: AppColors.secondary,
+                            ),
+                          ),
+                        ] else ...<Widget>[
+                          const SizedBox(width: 8),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            color: AppColors.textSecondary,
+                          ),
+                        ],
                       ],
                     ),
                     const SizedBox(height: 7),

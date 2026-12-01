@@ -1,4 +1,6 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:proyectofinaxd/core/constants/app_roles.dart';
 import 'package:proyectofinaxd/data/database/app_database.dart';
 import 'package:proyectofinaxd/data/repositories/auth_repository.dart';
@@ -17,6 +19,8 @@ void main() {
     userId: student.id,
     status: 'PENDIENTE',
     urgency: 'ALTA',
+    location: 'Bloque B - Aula 204',
+    category: 'Eléctrico',
     now: now,
   );
   final anotherReport = _report(
@@ -24,6 +28,17 @@ void main() {
     userId: 'student-b',
     status: 'RESUELTO',
     urgency: 'BAJA',
+    location: 'Bloque A - Pasillo',
+    category: 'Infraestructura',
+    now: now,
+  );
+  final thirdReport = _report(
+    id: 'report-c',
+    userId: 'student-c',
+    status: 'EN_REVISION',
+    urgency: 'MEDIA',
+    location: 'Aula 205, Bloque B',
+    category: 'Eléctrico',
     now: now,
   );
 
@@ -55,7 +70,11 @@ void main() {
         AuthRepository(AppDatabase(databasePath: 'unused.db')),
       )..currentUser.value = admin;
       final repository = _RecordingReportRepository(
-        allReports: <ProblemReportModel>[studentReport, anotherReport],
+        allReports: <ProblemReportModel>[
+          studentReport,
+          anotherReport,
+          thirdReport,
+        ],
         studentReports: const <ProblemReportModel>[],
       );
       final controller = HomeController(authService, repository);
@@ -66,11 +85,39 @@ void main() {
 
       expect(repository.allReportsRequested, isTrue);
       expect(controller.countByStatus('RESUELTO'), 1);
+      expect(controller.mostReportedLocations.first.label, 'Bloque B');
+      expect(controller.mostReportedLocations.first.count, 2);
+      expect(controller.mostCommonProblemTypes.first.label, 'Eléctrico');
+      expect(controller.mostCommonProblemTypes.first.count, 2);
       expect(controller.visibleReports.map((report) => report.id), <String>[
         studentReport.id,
       ]);
     },
   );
+
+  testWidgets('ADMIN puede marcar una tarjeta como resuelta', (tester) async {
+    final authService = AuthService(
+      AuthRepository(AppDatabase(databasePath: 'unused.db')),
+    )..currentUser.value = admin;
+    final repository = _RecordingReportRepository(
+      allReports: <ProblemReportModel>[studentReport],
+      studentReports: const <ProblemReportModel>[],
+    );
+    final controller = HomeController(authService, repository);
+    controller.reports.assignAll(<ProblemReportModel>[studentReport]);
+
+    await tester.pumpWidget(
+      const GetMaterialApp(home: Scaffold(body: SizedBox())),
+    );
+    await controller.markResolved(studentReport);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    expect(repository.updatedStatus, 'RESUELTO');
+    expect(controller.reports.single.status, 'RESUELTO');
+    expect(controller.countByStatus('RESUELTO'), 1);
+  });
 }
 
 class _RecordingReportRepository extends ReportRepository {
@@ -83,6 +130,7 @@ class _RecordingReportRepository extends ReportRepository {
   final List<ProblemReportModel> studentReports;
   bool allReportsRequested = false;
   String? requestedUserId;
+  String? updatedStatus;
 
   @override
   Future<List<ProblemReportModel>> getAllReports({
@@ -99,6 +147,15 @@ class _RecordingReportRepository extends ReportRepository {
   }) async {
     requestedUserId = userId;
     return studentReports;
+  }
+
+  @override
+  Future<void> updateReportStatus({
+    required String reportId,
+    required String status,
+    required UserModel requester,
+  }) async {
+    updatedStatus = status;
   }
 }
 
@@ -123,6 +180,8 @@ ProblemReportModel _report({
   required String userId,
   required String status,
   required String urgency,
+  required String location,
+  required String category,
   required DateTime now,
 }) {
   return ProblemReportModel(
@@ -131,8 +190,8 @@ ProblemReportModel _report({
     reporterType: 'ESTUDIANTE',
     title: 'Incidente $id',
     description: 'Descripción',
-    location: 'Bloque A',
-    category: 'Infraestructura',
+    location: location,
+    category: category,
     urgency: urgency,
     status: status,
     createdAt: now,

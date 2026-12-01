@@ -69,6 +69,18 @@ class HomeController extends GetxController {
   int countByStatus(String status) =>
       reports.where((report) => report.status == status).length;
 
+  /// Bloques/ubicaciones ordenados por cantidad, sin aplicar filtros del feed.
+  ///
+  /// Cuando la ubicación contiene un bloque o edificio explícito, agrupa las
+  /// aulas y espacios bajo ese edificio. Si no hay ese dato, utiliza la primera
+  /// parte legible de la ubicación para no descartar reportes.
+  List<ReportStatistic> get mostReportedLocations =>
+      _rankReportsBy((report) => _locationGroup(report.location));
+
+  /// Categorías más frecuentes, por ejemplo Eléctrico o Infraestructura.
+  List<ReportStatistic> get mostCommonProblemTypes =>
+      _rankReportsBy((report) => report.category);
+
   /// Estados y urgencias que pueden usarse en los chips del dashboard.
   static const List<String> statusFilters = <String>[
     'TODOS',
@@ -119,6 +131,46 @@ class HomeController extends GetxController {
     selectedUrgency.value = urgency;
   }
 
+  /// Marca desde la tarjeta un incidente como resuelto; solo ADMIN puede hacerlo.
+  Future<void> markResolved(ProblemReportModel report) async {
+    final requester = currentUser;
+    if (requester == null) {
+      Get.offAllNamed(AppRoutes.login);
+      return;
+    }
+    if (!isAdmin) {
+      _showError('Solo ADMIN puede marcar reportes como resueltos.');
+      return;
+    }
+    if (report.status == ReportStatuses.resolved) return;
+
+    try {
+      await _reportRepository.updateReportStatus(
+        reportId: report.id,
+        status: ReportStatuses.resolved,
+        requester: requester,
+      );
+      final index = reports.indexWhere((item) => item.id == report.id);
+      if (index >= 0) {
+        reports[index] = report.copyWith(
+          status: ReportStatuses.resolved,
+          updatedAt: DateTime.now().toUtc(),
+        );
+      } else {
+        await loadReports();
+      }
+      Get.snackbar(
+        'Incidente resuelto',
+        report.title,
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFF172B27),
+        colorText: Colors.white,
+      );
+    } on ReportRepositoryException catch (error) {
+      _showError(error.message);
+    }
+  }
+
   /// Cierra la sesión reactiva y elimina la pila de navegación anterior.
   void logout() {
     _authService.logout();
@@ -134,4 +186,53 @@ class HomeController extends GetxController {
       colorText: Colors.white,
     );
   }
+
+  List<ReportStatistic> _rankReportsBy(
+    String Function(ProblemReportModel report) keySelector,
+  ) {
+    final counts = <String, int>{};
+    final labels = <String, String>{};
+    for (final report in reports) {
+      final label = keySelector(report).trim();
+      if (label.isEmpty) continue;
+      final key = label.toLowerCase();
+      labels.putIfAbsent(key, () => label);
+      counts.update(key, (count) => count + 1, ifAbsent: () => 1);
+    }
+
+    final statistics = counts.entries
+        .map(
+          (entry) =>
+              ReportStatistic(label: labels[entry.key]!, count: entry.value),
+        )
+        .toList();
+    statistics.sort((first, second) {
+      final byCount = second.count.compareTo(first.count);
+      return byCount != 0
+          ? byCount
+          : first.label.toLowerCase().compareTo(second.label.toLowerCase());
+    });
+    return statistics.take(5).toList(growable: false);
+  }
+
+  String _locationGroup(String rawLocation) {
+    final location = rawLocation.trim().replaceAll(RegExp(r'\s+'), ' ');
+    final buildingMatch = RegExp(
+      r'\b(?:bloque|edificio|torre|pabell[oó]n|facultad)\s+[a-z0-9]+(?:\s+[a-z0-9]+)?',
+      caseSensitive: false,
+    ).firstMatch(location);
+    if (buildingMatch != null) {
+      return buildingMatch.group(0)!.trim();
+    }
+
+    return location.split(RegExp(r'\s*[-,/]\s*')).first.trim();
+  }
+}
+
+/// Una fila agregada para mostrar la frecuencia de ubicación o categoría.
+class ReportStatistic {
+  const ReportStatistic({required this.label, required this.count});
+
+  final String label;
+  final int count;
 }

@@ -61,6 +61,8 @@ class HomePage extends GetView<HomeController> {
                         _MetricPanel(controller: controller),
                         if (isAdmin) ...<Widget>[
                           const SizedBox(height: 20),
+                          _AdminAnalytics(controller: controller),
+                          const SizedBox(height: 20),
                           _AdminFilters(controller: controller),
                         ],
                         const SizedBox(height: 18),
@@ -115,6 +117,11 @@ class HomePage extends GetView<HomeController> {
                       itemBuilder: (context, index) => ReportCard(
                         report: reports[index],
                         onTap: () => _openReport(reports[index]),
+                        onMarkResolved:
+                            isAdmin &&
+                                reports[index].status != ReportStatuses.resolved
+                            ? () => controller.markResolved(reports[index])
+                            : null,
                       ),
                     ),
                   ),
@@ -351,6 +358,154 @@ class _AdminFilters extends StatelessWidget {
           selectedValue: controller.selectedUrgency.value,
           onSelected: controller.setUrgencyFilter,
         ),
+      ],
+    );
+  }
+}
+
+/// Resume ubicaciones y categorías más frecuentes en todos los reportes.
+class _AdminAnalytics extends StatelessWidget {
+  const _AdminAnalytics({required this.controller});
+
+  final HomeController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                const Icon(
+                  Icons.query_stats_rounded,
+                  color: AppColors.primary,
+                  size: 19,
+                ),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'INTELIGENCIA DE INCIDENCIAS',
+                    style: AppTextStyles.metadata,
+                  ),
+                ),
+                Text(
+                  'GLOBAL',
+                  style: AppTextStyles.metadata.copyWith(
+                    color: AppColors.textSecondary,
+                    fontSize: 10,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            _StatisticsSection(
+              title: 'BLOQUES / UBICACIONES CON MÁS REPORTES',
+              emptyText: 'Aún no hay ubicaciones registradas.',
+              statistics: controller.mostReportedLocations,
+              accent: AppColors.magenta,
+            ),
+            const SizedBox(height: 16),
+            _StatisticsSection(
+              title: 'TIPOS DE PROBLEMA MÁS COMUNES',
+              emptyText: 'Aún no hay categorías registradas.',
+              statistics: controller.mostCommonProblemTypes,
+              accent: AppColors.amber,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StatisticsSection extends StatelessWidget {
+  const _StatisticsSection({
+    required this.title,
+    required this.emptyText,
+    required this.statistics,
+    required this.accent,
+  });
+
+  final String title;
+  final String emptyText;
+  final List<ReportStatistic> statistics;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final maximum = statistics.isEmpty ? 1 : statistics.first.count;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Text(
+          title,
+          style: AppTextStyles.metadata.copyWith(
+            color: AppColors.textSecondary,
+            fontSize: 10,
+          ),
+        ),
+        const SizedBox(height: 9),
+        if (statistics.isEmpty)
+          Text(emptyText, style: AppTextStyles.bodySecondary)
+        else
+          ...statistics.indexed.map(
+            (entry) => Padding(
+              padding: const EdgeInsets.only(bottom: 9),
+              child: Row(
+                children: <Widget>[
+                  SizedBox(
+                    width: 20,
+                    child: Text(
+                      '${entry.$1 + 1}.',
+                      style: AppTextStyles.metadata.copyWith(
+                        color: accent,
+                        fontSize: 10,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Row(
+                          children: <Widget>[
+                            Expanded(
+                              child: Text(
+                                entry.$2.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyles.body,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              '${entry.$2.count}',
+                              style: AppTextStyles.metadata.copyWith(
+                                color: accent,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: LinearProgressIndicator(
+                            value: entry.$2.count / maximum,
+                            minHeight: 4,
+                            backgroundColor: AppColors.outline,
+                            color: accent,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
       ],
     );
   }
