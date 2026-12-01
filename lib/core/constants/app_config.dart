@@ -35,10 +35,10 @@ class AppConfig {
   /// incluirse en el repositorio ni en builds distribuidos.
   static const String bootstrapAdminEmail = String.fromEnvironment(
     'BOOTSTRAP_ADMIN_EMAIL',
-    defaultValue: '',
+    defaultValue: 'admin@ucb.edu.bo',
   );
   static const String bootstrapAdminPassword = String.fromEnvironment(
     'BOOTSTRAP_ADMIN_PASSWORD',
-    defaultValue: '',
+    defaultValue: 'Admin1234',
   );
 }

@@ -3,17 +3,16 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 
-/// Marco adaptable que unifica identidad visual en login y registro.
 class AuthFormFrame extends StatelessWidget {
   const AuthFormFrame({
-    required this.eyebrow,
     required this.title,
     required this.description,
     required this.form,
+    this.eyebrow,
     super.key,
   });
 
-  final String eyebrow;
+  final String? eyebrow;
   final String title;
   final String description;
   final Widget form;
@@ -24,22 +23,22 @@ class AuthFormFrame extends StatelessWidget {
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final horizontalPadding = constraints.maxWidth < 420 ? 20.0 : 32.0;
+            final horizontalPadding = constraints.maxWidth < 420 ? 18.0 : 32.0;
             return Center(
               child: SingleChildScrollView(
                 padding: EdgeInsets.symmetric(
                   horizontal: horizontalPadding,
-                  vertical: 32,
+                  vertical: 28,
                 ),
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 460),
+                  constraints: const BoxConstraints(maxWidth: 440),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      const _BrandMark(),
-                      const SizedBox(height: 32),
+                      const _BrandHeader(),
+                      const SizedBox(height: 28),
                       Container(
-                        padding: const EdgeInsets.all(24),
+                        padding: const EdgeInsets.all(22),
                         decoration: BoxDecoration(
                           color: AppColors.surface,
                           borderRadius: BorderRadius.circular(20),
@@ -47,35 +46,34 @@ class AuthFormFrame extends StatelessWidget {
                             color: AppColors.outline,
                             width: 1,
                           ),
-                          boxShadow: <BoxShadow>[
-                            BoxShadow(
-                              color: AppColors.primary.withValues(alpha: 0.06),
-                              blurRadius: 28,
-                              spreadRadius: 2,
-                            ),
-                          ],
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: <Widget>[
-                            Text(eyebrow, style: AppTextStyles.metadata),
-                            const SizedBox(height: 12),
-                            Text(title, style: AppTextStyles.display),
-                            const SizedBox(height: 10),
+                            Text(
+                              title,
+                              style: AppTextStyles.display.copyWith(
+                                color: AppColors.titleBlue,
+                                fontSize: 25,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
                             Text(
                               description,
                               style: AppTextStyles.bodySecondary,
                             ),
-                            const SizedBox(height: 28),
+                            const SizedBox(height: 24),
                             form,
                           ],
                         ),
                       ),
-                      const SizedBox(height: 22),
-                      const Text(
-                        'CAMPUS PULSE  /  LOCAL-FIRST',
+                      const SizedBox(height: 20),
+                      Text(
+                        'Campus UCB • Gestión de incidencias',
                         textAlign: TextAlign.center,
-                        style: AppTextStyles.metadata,
+                        style: AppTextStyles.bodySecondary.copyWith(
+                          fontSize: 12,
+                        ),
                       ),
                     ],
                   ),
@@ -89,37 +87,35 @@ class AuthFormFrame extends StatelessWidget {
   }
 }
 
-/// Emblema visual compacto que mantiene legible la marca en móvil y escritorio.
-class _BrandMark extends StatelessWidget {
-  const _BrandMark();
+class _BrandHeader extends StatelessWidget {
+  const _BrandHeader();
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    return Column(
       children: <Widget>[
         Container(
-          width: 42,
-          height: 42,
+          width: 52,
+          height: 52,
           decoration: BoxDecoration(
-            color: AppColors.elevatedSurface,
-            borderRadius: BorderRadius.circular(13),
-            border: Border.all(color: AppColors.primary, width: 1.2),
+            color: AppColors.heroBlue,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.heroBorder, width: 1.2),
           ),
           child: const Icon(
-            Icons.bolt_rounded,
-            color: AppColors.primary,
-            size: 25,
+            Icons.school_rounded,
+            color: AppColors.titleBlue,
+            size: 28,
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(height: 12),
         const Text(
-          'CAMPUS PULSE',
+          'Campus Pulse',
           style: TextStyle(
             color: AppColors.textPrimary,
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1.8,
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.3,
           ),
         ),
       ],

@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -8,7 +7,6 @@ import '../../../routes/app_routes.dart';
 import '../controllers/auth_controller.dart';
 import 'auth_form_frame.dart';
 
-/// Formulario de ingreso por correo o identificador local.
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
@@ -32,9 +30,8 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     return AuthFormFrame(
-      eyebrow: '01 / ACCESO LOCAL',
-      title: 'Bienvenido',
-      description: 'Inicia sesión para consultar y reportar problemas dentro del campus.',
+      title: 'Iniciar sesión',
+      description: 'Ingresa con tu correo institucional para reportar o revisar incidencias en el campus.',
       form: Form(
         key: _formKey,
         child: Column(
@@ -46,13 +43,12 @@ class _LoginPageState extends State<LoginPage> {
               textInputAction: TextInputAction.next,
               autofillHints: const <String>[AutofillHints.username],
               decoration: const InputDecoration(
-                labelText: 'Correo o identificador',
+                labelText: 'Correo institucional',
+                hintText: 'nombre.apellido@ucb.edu.bo',
                 prefixIcon: Icon(Icons.alternate_email_rounded),
               ),
-              // Solo se comprueba que exista un valor; no hay regla de formato
-              // ni dominio de correo.
               validator: (value) => value == null || value.trim().isEmpty
-                  ? 'Escribe tu correo o identificador.'
+                  ? 'Ingresa tu correo institucional.'
                   : null,
             ),
             const SizedBox(height: 16),
@@ -80,27 +76,10 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                 ),
                 validator: (value) => value == null || value.isEmpty
-                    ? 'Escribe tu contraseña.'
+                    ? 'Ingresa tu contraseña.'
                     : null,
               );
             }),
-            const SizedBox(height: 10),
-            const Text(
-              'ADMIN: disponible solo si se aprovisionó al iniciar la app.',
-              style: AppTextStyles.metadata,
-            ),
-            if (kDebugMode) ...<Widget>[
-              const SizedBox(height: 6),
-              const Text(
-                'Para pruebas locales, usa BOOTSTRAP_ADMIN_EMAIL y '
-                'BOOTSTRAP_ADMIN_PASSWORD mediante --dart-define.',
-                style: TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 12,
-                  height: 1.4,
-                ),
-              ),
-            ],
             const SizedBox(height: 24),
             Obx(() {
               final loading = _authController.isLoading.value;
@@ -111,26 +90,32 @@ class _LoginPageState extends State<LoginPage> {
                         width: 21,
                         height: 21,
                         child: CircularProgressIndicator(
-                          strokeWidth: 2.4,
+                          strokeWidth: 2.2,
                           color: AppColors.onAccent,
                         ),
                       )
-                    : const Text('INICIAR SESIÓN'),
+                    : const Text('Entrar'),
               );
             }),
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
                 const Flexible(
                   child: Text(
-                    '¿Aún no tienes cuenta?',
+                    '¿No tienes cuenta?',
                     style: AppTextStyles.bodySecondary,
                   ),
                 ),
                 TextButton(
                   onPressed: () => Get.toNamed(AppRoutes.register),
-                  child: const Text('Crear cuenta'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.titleBlue,
+                  ),
+                  child: const Text(
+                    'Regístrate',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
                 ),
               ],
             ),
@@ -140,7 +125,6 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  /// Evita enviar el formulario si hay campos vacíos y delega la autenticación.
   void _submit() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     _authController.login(

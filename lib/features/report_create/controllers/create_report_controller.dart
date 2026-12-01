@@ -13,7 +13,6 @@ import '../../../services/auth_service.dart';
 import '../../../services/gemini_backend_service.dart';
 import '../../../services/image_service.dart';
 
-/// Coordina selección privada de imagen, análisis opcional y alta SQLite del reporte.
 class CreateReportController extends GetxController {
   CreateReportController(
     this._authService,
@@ -27,49 +26,60 @@ class CreateReportController extends GetxController {
   final ReportRepository _reportRepository;
   final GeminiBackendService _geminiBackendService;
 
-  /// Campos editables que reciben valores sugeridos por IA o escritos manualmente.
+  /// Campos completados por la IA (título, categoría) y descripción editable.
   final titleController = TextEditingController();
   final descriptionController = TextEditingController();
   final locationController = TextEditingController();
   final categoryController = TextEditingController();
+  final roomDetailController = TextEditingController();
+  final floorController = TextEditingController();
 
-  /// Ruta de la copia privada actual; se elimina si el usuario descarta el draft.
+  /// Ruta de la copia privada actual; se elimina si se descarta el borrador.
   final RxnString imagePath = RxnString();
 
-  /// Perfil del reportante estándar de esta cuenta, seleccionable para el reporte.
+  /// El reportante siempre entra como estudiante.
   final RxString reporterType = 'ESTUDIANTE'.obs;
 
-  /// Valores de urgencia guardados en el modelo.
+  /// Bloque seleccionado (A - G).
+  final RxString selectedBlock = 'Bloque A'.obs;
+
+  /// Nivel de prioridad asignado por la IA.
   final RxString urgency = ReportUrgencies.medium.obs;
 
-  /// Indicadores separados para picker, backend y escritura SQLite.
+  /// Estados de carga y diagnóstico IA.
   final RxBool isPickingImage = false.obs;
   final RxBool isAnalyzing = false.obs;
   final RxBool isSaving = false.obs;
   final RxBool isSaved = false.obs;
+  final RxBool hasAiResult = false.obs;
 
-  /// Resultado técnico conservado aparte de la descripción final editable.
+  /// Resultado técnico conservado aparte de la descripción final.
   final RxnString aiAnalysis = RxnString();
 
-  /// Si hay imagen pendiente, la página debe confirmar el descarte antes de salir.
   bool get canPop => imagePath.value == null || isSaved.value;
 
-  /// El registro de fase 2 sólo tiene el rol STUDENT como reportante estándar.
   UserModel? get currentUser => _authService.currentUser.value;
 
-  static const List<String> campusLocations = <String>[
-    'Bloque B - Aula 204',
-    'Laboratorio de Redes',
-    'Pasillo Biblioteca',
-    'Edificio principal',
-    'Cafetería',
-    'Otro / escribir ubicación',
-  ];
+  /// Ubicación completa combinando bloque y ambiente específico.
+  String get fullLocation {
+    final floor = floorController.text.trim();
+    final detail = roomDetailController.text.trim();
+    final parts = <String>[
+      selectedBlock.value,
+      if (floor.isNotEmpty) 'Piso $floor',
+      if (detail.isNotEmpty) detail,
+    ];
+    return parts.join(' - ');
+  }
 
-  static const List<String> reporterTypes = <String>[
-    'ESTUDIANTE',
-    'DOCENTE',
-    'ADMINISTRATIVO',
+  static const List<String> campusBlocks = <String>[
+    'Bloque A',
+    'Bloque B',
+    'Bloque C',
+    'Bloque D',
+    'Bloque E',
+    'Bloque F',
+    'Bloque G',
   ];
 
   static const List<String> categories = <String>[
@@ -84,10 +94,8 @@ class CreateReportController extends GetxController {
 
   static const List<String> urgencies = ReportUrgencies.values;
 
-  /// Abre cámara, guarda en almacenamiento privado y actualiza la previsualización.
   Future<void> capturePhoto() => _pickImage(_ImageSource.camera);
 
-  /// Abre galería, guarda en almacenamiento privado y actualiza la previsualización.
   Future<void> choosePhoto() => _pickImage(_ImageSource.gallery);
 
   Future<void> _pickImage(_ImageSource source) async {
@@ -106,6 +114,7 @@ class CreateReportController extends GetxController {
       }
       imagePath.value = newPath;
       isSaved.value = false;
+      _resetAiFields();
     } on Object catch (error) {
       if (newPath != null && newPath != imagePath.value) {
         await _deleteImageWithLogging(newPath);
@@ -116,7 +125,6 @@ class CreateReportController extends GetxController {
     }
   }
 
-  /// Elimina la imagen elegida sin salir del formulario.
   Future<void> removePhoto() async {
     final selectedPath = imagePath.value;
     if (selectedPath == null) return;
@@ -124,12 +132,22 @@ class CreateReportController extends GetxController {
       await _imageService.deleteImage(selectedPath);
       imagePath.value = null;
       isSaved.value = false;
+      _resetAiFields();
     } on Object catch (error) {
       _showError('No se pudo eliminar la foto local: $error');
     }
   }
 
-  /// Solicita análisis al backend intermediario y rellena campos editables.
+  void _resetAiFields() {
+    hasAiResult.value = false;
+    aiAnalysis.value = null;
+    titleController.clear();
+    categoryController.clear();
+    descriptionController.clear();
+    urgency.value = ReportUrgencies.medium;
+  }
+
+  /// Envía la foto a Gemini y bloquea título, categoría y prioridad con su diagnóstico.
   Future<void> analyzeWithAi() async {
     final selectedPath = imagePath.value;
     if (selectedPath == null) {
@@ -142,7 +160,7 @@ class CreateReportController extends GetxController {
     try {
       final result = await _geminiBackendService.analyzeImage(
         imagePath: selectedPath,
-        location: locationController.text.trim(),
+        location: fullLocation,
         context: 'Reporte universitario ${reporterType.value}',
       );
       titleController.text = result.suggestedTitle;
@@ -150,43 +168,56 @@ class CreateReportController extends GetxController {
       urgency.value = _normalizeUrgency(result.urgency);
       descriptionController.text = result.technicalDescription;
       aiAnalysis.value = result.technicalDescription;
+      hasAiResult.value = true;
+
       Get.snackbar(
-        'Análisis recibido',
-        'Revisa las sugerencias y ajústalas antes de guardar.',
+        'Análisis completado',
+        'La IA identificó el problema. Puedes ajustar la descripción si deseas.',
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: AppColors.elevatedSurface,
         colorText: AppColors.textPrimary,
       );
     } on GeminiBackendException catch (error) {
-      _showError(
-        '${error.message} Puedes completar los campos manualmente y guardar.',
-      );
+      _showError(error.message);
     } finally {
       isAnalyzing.value = false;
     }
   }
 
-  /// Persiste metadata asociada a la copia local de la fotografía seleccionada.
+  /// Guarda el reporte en SQLite con la ubicación combinada (Bloque + Piso + Ambiente).
   Future<void> saveReport() async {
     if (isSaving.value) return;
     final user = currentUser;
     if (user == null) {
-      _showError('La sesión terminó. Inicia sesión para guardar el reporte.');
+      _showError('Tu sesión expiró. Vuelve a iniciar sesión para guardar.');
       return;
     }
     if (imagePath.value == null) {
-      _showError('Agrega una fotografía antes de guardar el reporte.');
+      _showError('Agrega una fotografía antes de publicar el reporte.');
       return;
     }
+
+    final floor = floorController.text.trim();
+    final roomDetail = roomDetailController.text.trim();
+    if (floor.isEmpty || roomDetail.isEmpty) {
+      _showError('Completa el número de piso y el ambiente exacto.');
+      return;
+    }
+
+    locationController.text = fullLocation;
+
     final title = titleController.text.trim();
     final description = descriptionController.text.trim();
     final location = locationController.text.trim();
     final category = categoryController.text.trim();
+
     if (title.isEmpty ||
         description.isEmpty ||
         location.isEmpty ||
         category.isEmpty) {
-      _showError('Completa título, ubicación, categoría y descripción.');
+      _showError(
+        'Analiza la foto con IA y completa la ubicación para continuar.',
+      );
       return;
     }
 
@@ -213,14 +244,14 @@ class CreateReportController extends GetxController {
       Get.back<bool>(result: true);
     } on ReportRepositoryException catch (error) {
       _showError(
-        '${error.message} La fotografía se conserva para poder reintentar.',
+        '${error.message} La foto se conserva para que puedas reintentar.',
       );
     } finally {
       isSaving.value = false;
     }
   }
 
-  /// Descarta un draft tras confirmación y borra la imagen privada antes de salir.
+  /// Descarta el borrador tras confirmar y borra la foto local temporal.
   Future<bool> discardDraft() async {
     final selectedPath = imagePath.value;
     if (selectedPath == null || isSaved.value) return true;
@@ -230,16 +261,16 @@ class CreateReportController extends GetxController {
         backgroundColor: AppColors.surface,
         title: const Text('¿Descartar reporte?'),
         content: const Text(
-          'La fotografía temporal guardada en el dispositivo también se eliminará.',
+          'Se eliminará la fotografía seleccionada y los datos del borrador.',
         ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Get.back(result: false),
-            child: const Text('SEGUIR EDITANDO'),
+            child: const Text('Seguir editando'),
           ),
           ElevatedButton(
             onPressed: () => Get.back(result: true),
-            child: const Text('DESCARTAR'),
+            child: const Text('Descartar'),
           ),
         ],
       ),
@@ -253,18 +284,9 @@ class CreateReportController extends GetxController {
       return true;
     } on Object catch (error) {
       _showError(
-        'No se puede descartar: no se eliminó la foto local ($error).',
+        'No se pudo descartar: falló al borrar la foto local ($error).',
       );
       return false;
-    }
-  }
-
-  /// Convierte una ubicación sugerida en texto para edición directa.
-  void applyLocationSuggestion(String location) {
-    if (location != 'Otro / escribir ubicación') {
-      locationController.text = location;
-    } else {
-      locationController.clear();
     }
   }
 
@@ -317,6 +339,8 @@ class CreateReportController extends GetxController {
     descriptionController.dispose();
     locationController.dispose();
     categoryController.dispose();
+    floorController.dispose();
+    roomDetailController.dispose();
     super.onClose();
   }
 }

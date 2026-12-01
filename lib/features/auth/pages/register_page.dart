@@ -7,7 +7,6 @@ import '../../../routes/app_routes.dart';
 import '../controllers/auth_controller.dart';
 import 'auth_form_frame.dart';
 
-/// Formulario público de alta; el rol no se puede escoger ni modificar.
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
 
@@ -33,9 +32,8 @@ class _RegisterPageState extends State<RegisterPage> {
   @override
   Widget build(BuildContext context) {
     return AuthFormFrame(
-      eyebrow: '02 / NUEVA CUENTA',
-      title: 'Únete al campus',
-      description: 'Crea una cuenta para informar sobre problemas y dar seguimiento a tus reportes.',
+      title: 'Crear cuenta',
+      description: 'Regístrate con tu correo institucional para reportar incidencias y darles seguimiento.',
       form: Form(
         key: _formKey,
         child: Column(
@@ -47,13 +45,12 @@ class _RegisterPageState extends State<RegisterPage> {
               textInputAction: TextInputAction.next,
               autofillHints: const <String>[AutofillHints.username],
               decoration: const InputDecoration(
-                labelText: 'Correo o identificador',
+                labelText: 'Correo institucional',
+                hintText: 'nombre.apellido@ucb.edu.bo',
                 prefixIcon: Icon(Icons.alternate_email_rounded),
               ),
-              // El identificador se trata como texto libre: no se comprueba
-              // sintaxis ni dominio de correo.
               validator: (value) => value == null || value.trim().isEmpty
-                  ? 'Escribe tu correo o identificador.'
+                  ? 'Ingresa tu correo institucional.'
                   : null,
             ),
             const SizedBox(height: 16),
@@ -80,7 +77,7 @@ class _RegisterPageState extends State<RegisterPage> {
                   ),
                 ),
                 validator: (value) => value == null || value.isEmpty
-                    ? 'Escribe una contraseña.'
+                    ? 'Ingresa una contraseña.'
                     : null,
               );
             }),
@@ -94,7 +91,7 @@ class _RegisterPageState extends State<RegisterPage> {
                 autofillHints: const <String>[AutofillHints.newPassword],
                 onFieldSubmitted: (_) => _submit(),
                 decoration: InputDecoration(
-                  labelText: 'Confirma tu contraseña',
+                  labelText: 'Confirmar contraseña',
                   prefixIcon: const Icon(Icons.verified_user_outlined),
                   suffixIcon: IconButton(
                     tooltip: visible
@@ -119,33 +116,7 @@ class _RegisterPageState extends State<RegisterPage> {
                 },
               );
             }),
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.elevatedSurface,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.outline),
-              ),
-              child: const Row(
-                children: <Widget>[
-                  Icon(
-                    Icons.shield_outlined,
-                    color: AppColors.secondary,
-                    size: 19,
-                  ),
-                  SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'El registro crea una cuenta STUDENT. Las cuentas ADMIN '
-                      'se aprovisionan por separado.',
-                      style: AppTextStyles.bodySecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 24),
             Obx(() {
               final loading = _authController.isLoading.value;
               return ElevatedButton(
@@ -155,26 +126,32 @@ class _RegisterPageState extends State<RegisterPage> {
                         width: 21,
                         height: 21,
                         child: CircularProgressIndicator(
-                          strokeWidth: 2.4,
+                          strokeWidth: 2.2,
                           color: AppColors.onAccent,
                         ),
                       )
-                    : const Text('CREAR CUENTA'),
+                    : const Text('Crear cuenta'),
               );
             }),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
                 const Flexible(
                   child: Text(
-                    '¿Ya tienes una cuenta?',
+                    '¿Ya tienes cuenta?',
                     style: AppTextStyles.bodySecondary,
                   ),
                 ),
                 TextButton(
                   onPressed: () => Get.offNamed(AppRoutes.login),
-                  child: const Text('Iniciar sesión'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.titleBlue,
+                  ),
+                  child: const Text(
+                    'Inicia sesión',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
                 ),
               ],
             ),
@@ -184,7 +161,6 @@ class _RegisterPageState extends State<RegisterPage> {
     );
   }
 
-  /// Valida campos requeridos y deja que AuthService asigne siempre STUDENT.
   void _submit() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     _authController.register(
