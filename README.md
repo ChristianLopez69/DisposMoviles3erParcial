@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Campus Pulse — Fases 1 y 2
 
 Base modular de una aplicación Flutter para reportar problemas del campus con
@@ -110,3 +111,7 @@ no incluye una clave Gemini ni llama directamente al proveedor.
 7. Probar cámara/galería y cancelación en dispositivo. El análisis IA requiere
    un backend intermediario disponible; verificar por separado timeout, HTTP no
    exitoso y respuesta JSON mal formada.
+=======
+# DisposMoviles3erParcial
+chavales este es el proyecto de dispos moviles xd
+>>>>>>> 8fbc2760672b56c796c1678655ca9875aff2265c
