@@ -34,9 +34,11 @@ class InitialBinding extends Bindings {
       () => ReportRepository(Get.find<AppDatabase>()),
       fenix: true,
     );
-    Get.lazyPut<AuthService>(
-      () => AuthService(Get.find<AuthRepository>()),
-      fenix: true,
+    // La sesión vive en memoria entre cambios de ruta; recrear el servicio
+    // al destruir AuthController borraría al usuario recién autenticado.
+    Get.put<AuthService>(
+      AuthService(Get.find<AuthRepository>()),
+      permanent: true,
     );
     Get.lazyPut<ImageLocalStorage>(ImageLocalStorage.new, fenix: true);
     Get.lazyPut<ImageService>(

@@ -111,6 +111,70 @@ no incluye una clave Gemini ni llama directamente al proveedor.
 7. Probar cámara/galería y cancelación en dispositivo. El análisis IA requiere
    un backend intermediario disponible; verificar por separado timeout, HTTP no
    exitoso y respuesta JSON mal formada.
+
+## Fase 3 — dashboard y ciclo de vida de reportes
+
+### Módulos finales
+
+```text
+lib/
+├── features/home/
+│   ├── bindings/home_binding.dart
+│   ├── controllers/home_controller.dart
+│   └── pages/home_page.dart
+├── features/report_create/
+│   ├── bindings/create_report_binding.dart
+│   ├── controllers/create_report_controller.dart
+│   └── pages/create_report_page.dart
+├── features/report_detail/
+│   ├── bindings/report_detail_binding.dart
+│   ├── controllers/report_detail_controller.dart
+│   └── pages/report_detail_page.dart
+└── shared/widgets/report_card.dart
+```
+
+Los controladores publican valores Rx que las páginas consumen mediante `Obx`.
+El dashboard usa `ReportRepository` para cargar todos los registros solo con
+`ADMIN` y filtra por cuenta para `STUDENT`. Al volver de crear o abrir un detalle,
+recarga la lista para reflejar cualquier alta o cambio de estado.
+
+La selección de cámara/galería se copia al almacenamiento privado de inmediato.
+Al guardar, el registro SQLite conserva la ruta de esa copia; al descartar un
+borrador se elimina esa foto; al eliminar un reporte se intenta borrar la foto
+antes de borrar la fila. Si la escritura SQLite falla después de borrar la foto,
+la interfaz informa del estado parcial en vez de ocultarlo.
+
+El análisis es opcional: solo se ejecuta mediante `GeminiBackendService` hacia
+`GEMINI_BACKEND_BASE_URL`. Sin backend configurado o disponible, se puede seguir
+completando y guardando el formulario manualmente.
+
+### Guía de pruebas funcionales end-to-end
+
+1. **STUDENT:** en una instalación limpia, registrar una cuenta con un
+   identificador de texto libre; iniciar sesión y confirmar el dashboard con
+   conteos activos/resueltos y sin reportes de otras cuentas.
+2. **Crear reporte manual:** abrir `NUEVO REPORTE`, seleccionar/capturar foto,
+   completar ubicación, título, categoría, urgencia y descripción, guardar y
+   comprobar la tarjeta en el feed. Abrir el detalle, volver y verificar que se
+   conserva el reporte.
+3. **Cancelar borrador:** elegir foto y cancelar con el botón o navegación atrás;
+   confirmar el descarte. Verificar que la copia privada ya no existe.
+4. **Análisis IA:** configurar un backend intermediario y revisar que la
+   solicitud multipart incluye la foto, ubicación y contexto; confirmar que los
+   campos sugeridos siguen editables. Probar backend sin conexión, timeout,
+   HTTP no exitoso y JSON inválido, y comprobar que el formulario manual sigue
+   funcionando.
+5. **ADMIN:** provisionar el ADMIN de prueba en una instalación nueva, iniciar
+   sesión y comprobar el feed global, contadores y filtros por estado/urgencia.
+6. **Gestión:** abrir un reporte de STUDENT, cambiar su estado entre
+   `PENDIENTE`, `EN_REVISION` y `RESUELTO`; volver al dashboard y confirmar
+   contadores y badge actualizados.
+7. **Borrado físico:** desde ADMIN o desde la cuenta propietaria, confirmar
+   eliminación del reporte. Verificar que desaparece de SQLite/listados y que
+   también deja de existir el archivo privado de imagen.
+8. **Control de acceso:** intentar abrir directamente un detalle de otro
+   estudiante; la consulta debe rechazarse. Confirmar que solo ADMIN puede
+   cambiar estados y que el logout vuelve a login.
 =======
 # DisposMoviles3erParcial
 chavales este es el proyecto de dispos moviles xd
