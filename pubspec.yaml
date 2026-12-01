@@ -11,10 +11,11 @@ dependencies:
     sdk: flutter
   get: ^4.7.2 # Estado reactivo, inyección de dependencias y navegación en fases posteriores.
   sqflite: ^2.4.2 # Base de datos SQLite local para usuarios, reportes y metadatos.
+  sqflite_common_ffi: ^2.3.6 # Inicializa SQLite en escritorio usando SQLite FFI.
   path_provider: ^2.1.5 # Obtiene directorios privados de la aplicación para archivos locales.
   path: ^1.9.1 # Construye y normaliza rutas de archivos de forma multiplataforma.
   image_picker: ^1.2.0 # Permite seleccionar o capturar fotografías desde el dispositivo.
-  dio: ^5.9.0 # Cliente HTTP reservado para integraciones futuras; no se usa en esta fase.
+  dio: ^5.9.0 # Cliente HTTP para el backend intermediario de análisis IA.
   crypto: ^3.0.6 # Genera hashes SHA-256 y bytes aleatorios para sales.
 
 dev_dependencies:

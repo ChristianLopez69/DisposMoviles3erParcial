@@ -12,5 +12,6 @@
         "**/.plugin_symlinks": true,
         "**/.widget_preview": true
     },
-    "hide-files.files": []
+    "hide-files.files": [],
+    "java.compile.nullAnalysis.mode": "automatic"
 }

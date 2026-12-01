@@ -1,14 +1,14 @@
-# Campus Pulse — Fase 1
+# Campus Pulse — Fases 1 y 2
 
-Base local de una aplicación Flutter para reportar problemas del campus con
-fotografías. Esta fase deja listos los modelos y la infraestructura; no agrega
-pantallas, autenticación interactiva ni llamadas remotas o a Gemini.
+Base modular de una aplicación Flutter para reportar problemas del campus con
+fotografías, autenticación local y servicios preparados para el backend
+intermediario de análisis.
 
 ## Estructura de `lib/`
 
 ```text
 lib/
-├── controllers/                  # Controladores GetX (fases posteriores)
+├── controllers/                  # Reservado para controladores transversales
 ├── core/
 │   ├── constants/                # Configuración, roles, estados, tablas y rutas
 │   ├── theme/                    # Paleta, tipografía y ThemeData retrofuturistas
@@ -17,11 +17,11 @@ lib/
 │   ├── database/                 # SQLite, esquema, migraciones y seed de ADMIN
 │   └── local_storage/            # Fotografías en almacenamiento privado
 ├── features/
-│   ├── auth/                     # Módulo de autenticación (futuro)
+│   ├── auth/                     # Registro, login, controlador y binding
 │   └── reports/                  # Módulo de reportes (futuro)
 ├── models/                       # UserModel y ProblemReportModel
-├── routes/                       # Configuración de rutas GetX (futura)
-├── services/                     # Servicios de dominio (futuros)
+├── routes/                       # Rutas GetX, guards y binding global
+├── services/                     # Sesión, fotos y backend intermediario
 └── shared/                       # Componentes reutilizables (futuros)
 ```
 
@@ -38,7 +38,7 @@ guarda la ruta devuelta. Antes de borrar un reporte se debe coordinar también l
 eliminación de su imagen con `deleteImage`; la utilidad rechaza rutas fuera de
 la carpeta privada.
 
-## Verificación antes de Fase 2
+## Verificación de la base de Fase 1
 
 - Ejecutar `flutter analyze` y `flutter test`.
 - Probar en dispositivos Android/iOS la apertura de SQLite, claves foráneas,
@@ -49,3 +49,64 @@ la carpeta privada.
   reportante antes de implementar formularios y servicios.
 - Revisar permisos de cámara/galería, almacenamiento disponible y tratamiento
   de errores en los flujos de UI.
+
+## Fase 2 — autenticación y servicios locales
+
+### Módulos añadidos
+
+```text
+lib/
+├── data/repositories/            # Consultas SQLite y permisos de datos
+├── features/auth/
+│   ├── bindings/                 # Inyección del controlador de autenticación
+│   ├── controllers/              # Estado reactivo, login, registro y logout
+│   └── pages/                    # Login, registro y marco visual compartido
+├── routes/                       # Rutas GetX, guards, binding y destinos provisionales
+└── services/                     # Sesión, fotos y cliente HTTP intermediario
+```
+
+`main()` inicializa `sqflite_common_ffi` en Windows, Linux y macOS antes de
+abrir SQLite. En Android/iOS se conserva el factory nativo de `sqflite`.
+
+### Provisionar el ADMIN local de prueba
+
+El registro público crea solo `STUDENT`. Para sembrar un ADMIN en una instalación
+nueva de desarrollo, pasa ambas variables en una ejecución local controlada:
+
+```powershell
+flutter run --dart-define=BOOTSTRAP_ADMIN_EMAIL=<identificador-local> --dart-define=BOOTSTRAP_ADMIN_PASSWORD=<clave-local-de-prueba>
+```
+
+Los valores de `--dart-define` quedan incorporados al binario, así que este
+mecanismo es solo para desarrollo/pruebas: no uses credenciales reales ni
+distribuyas ese build. Si ya hay un ADMIN, el seed no cambia sus credenciales.
+Sin las dos variables, la app informa que no se sembró una cuenta ADMIN y el
+registro de STUDENT permanece disponible.
+
+### Contrato del backend de análisis
+
+`GeminiBackendService` envía multipart `POST <baseUrl>/reports/analyze` al
+endpoint intermediario configurado con `GEMINI_BACKEND_BASE_URL`. El formulario
+contiene `image` y, opcionalmente, `location` y `context`. El backend debe
+responder JSON con strings no vacíos `title`, `category`, `urgency` y
+`technicalDescription` (también se acepta el objeto dentro de `data`). Flutter
+no incluye una clave Gemini ni llama directamente al proveedor.
+
+### Flujo manual antes de Fase 3
+
+1. En instalación limpia con credenciales de prueba inyectadas, confirmar que
+   se crea un ADMIN y reiniciar para verificar que el seed no sobrescribe la
+   cuenta.
+2. Desde login, abrir registro e intentar enviar campos vacíos: deben aparecer
+   errores de requerido; un identificador de texto libre debe aceptarse sin
+   validar formato o dominio de correo.
+3. Registrar un STUDENT, comprobar la redirección al destino provisional y
+   cerrar sesión.
+4. Iniciar sesión con ese STUDENT; comprobar contraseña incorrecta y correcta,
+   y confirmar que el registro no permite solicitar rol ADMIN.
+5. Iniciar sesión con el ADMIN provisionado y comprobar la ruta administrativa.
+6. Navegar directamente a una ruta protegida sin sesión y con un rol no
+   autorizado: debe redirigir a login o al destino permitido.
+7. Probar cámara/galería y cancelación en dispositivo. El análisis IA requiere
+   un backend intermediario disponible; verificar por separado timeout, HTTP no
+   exitoso y respuesta JSON mal formada.
