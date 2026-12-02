@@ -29,7 +29,7 @@ class PhotoEvidenceCard extends StatelessWidget {
                 style: AppTextStyles.bodySecondary,
               ),
               const SizedBox(height: 14),
-              _buildPreview(selectedPath),
+              _buildPreview(context, selectedPath),
               const SizedBox(height: 12),
               Row(
                 children: <Widget>[
@@ -94,7 +94,7 @@ class PhotoEvidenceCard extends StatelessWidget {
     });
   }
 
-  Widget _buildPreview(String? selectedPath) {
+  Widget _buildPreview(BuildContext context, String? selectedPath) {
     return Container(
       height: 205,
       decoration: BoxDecoration(
@@ -110,10 +110,13 @@ class PhotoEvidenceCard extends StatelessWidget {
         fit: StackFit.expand,
         children: <Widget>[
           if (selectedPath != null)
-            Image.file(
-              File(selectedPath),
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => _placeholder(),
+            GestureDetector(
+              onTap: () => _openFullScreenImage(context, selectedPath),
+              child: Image.file(
+                File(selectedPath),
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => _placeholder(),
+              ),
             )
           else
             _placeholder(),
@@ -131,6 +134,43 @@ class PhotoEvidenceCard extends StatelessWidget {
                 icon: const Icon(Icons.delete_outline_rounded, size: 20),
               ),
             ),
+          if (selectedPath != null)
+            Positioned(
+              bottom: 10,
+              right: 10,
+              child: IgnorePointer(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.background.withValues(alpha: 0.78),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppColors.outline),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Icon(
+                        Icons.fullscreen_rounded,
+                        size: 16,
+                        color: AppColors.textPrimary,
+                      ),
+                      SizedBox(width: 4),
+                      Text(
+                        'Tocar para ampliar',
+                        style: TextStyle(
+                          color: AppColors.textPrimary,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           if (controller.isPickingImage.value)
             ColoredBox(
               color: AppColors.background.withValues(alpha: 0.65),
@@ -139,6 +179,33 @@ class PhotoEvidenceCard extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+
+  void _openFullScreenImage(BuildContext context, String imagePath) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(
+            backgroundColor: Colors.black,
+            foregroundColor: Colors.white,
+            title: const Text('Evidencia fotográfica'),
+          ),
+          body: Center(
+            child: InteractiveViewer(
+              minScale: 0.8,
+              maxScale: 4.0,
+              child: Image.file(
+                File(imagePath),
+                fit: BoxFit.contain,
+                width: double.infinity,
+                height: double.infinity,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

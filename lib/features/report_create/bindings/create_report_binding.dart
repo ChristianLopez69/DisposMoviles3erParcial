@@ -6,7 +6,6 @@ import '../../../services/gemini_backend_service.dart';
 import '../../../services/image_service.dart';
 import '../controllers/create_report_controller.dart';
 
-/// Inyecta los servicios compartidos requeridos para redactar y guardar reportes.
 class CreateReportBinding extends Bindings {
   @override
   void dependencies() {

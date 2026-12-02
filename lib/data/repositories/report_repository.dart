@@ -13,7 +13,6 @@ class ReportRepository {
 
   final AppDatabase _database;
 
-  /// Inserta un reporte y devuelve el mismo modelo persistido.
   Future<ProblemReportModel> createReport(ProblemReportModel report) async {
     try {
       await (await _database.database).insert(
@@ -29,7 +28,6 @@ class ReportRepository {
     }
   }
 
-  /// Lista todos los reportes; la operación queda reservada a ADMIN.
   Future<List<ProblemReportModel>> getAllReports({
     required UserModel requester,
   }) async {
@@ -48,7 +46,6 @@ class ReportRepository {
     }
   }
 
-  /// Lista únicamente los reportes propios de un usuario STUDENT.
   Future<List<ProblemReportModel>> getReportsByUserId({
     required String userId,
     required UserModel requester,
@@ -74,7 +71,6 @@ class ReportRepository {
     }
   }
 
-  /// Recupera un reporte por ID, comprobando que el solicitante pueda verlo.
   Future<ProblemReportModel?> getReportById({
     required String reportId,
     required UserModel requester,
@@ -105,7 +101,6 @@ class ReportRepository {
     }
   }
 
-  /// Actualiza todos los campos de un reporte si pertenece al solicitante o es ADMIN.
   Future<void> updateReport({
     required ProblemReportModel report,
     required UserModel requester,
@@ -149,7 +144,6 @@ class ReportRepository {
     }
   }
 
-  /// Cambia el estado solo a uno de los valores admitidos y solo por un ADMIN.
   Future<void> updateReportStatus({
     required String reportId,
     required String status,
@@ -184,10 +178,6 @@ class ReportRepository {
     }
   }
 
-  /// Elimina la fila con permiso del propietario o de un ADMIN.
-  ///
-  /// La eliminación física de la fotografía corresponde a `ImageService`; el
-  /// llamador debe recuperar primero el modelo y coordinar ambas operaciones.
   Future<void> deleteReport({
     required String reportId,
     required UserModel requester,
@@ -232,7 +222,6 @@ class ReportRepository {
   }
 }
 
-/// Excepción de consultas o permisos de reportes con causa diagnóstica opcional.
 class ReportRepositoryException implements Exception {
   const ReportRepositoryException(this.message, {this.cause});
 

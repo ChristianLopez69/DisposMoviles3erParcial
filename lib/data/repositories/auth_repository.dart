@@ -5,19 +5,10 @@ import '../../core/constants/database_constants.dart';
 import '../../data/database/app_database.dart';
 import '../../models/user_model.dart';
 
-/// Encapsula las consultas de autenticación contra SQLite.
-///
-/// El repositorio no decide cómo se valida una contraseña: recibe modelos con
-/// hash ya calculado desde `AuthService` y únicamente persiste/recupera datos.
 class AuthRepository {
   AuthRepository(this._database);
 
   final AppDatabase _database;
-
-  /// Busca una cuenta por su identificador local o por el correo exacto.
-  ///
-  /// El correo se trata como identificador opaco; no se valida su formato ni
-  /// dominio. La consulta usa parámetros para evitar concatenar entrada SQL.
   Future<UserModel?> findByIdentifier(String identifier) async {
     try {
       final rows = await (await _database.database).query(
@@ -36,10 +27,6 @@ class AuthRepository {
     }
   }
 
-  /// Inserta cuentas públicas exclusivamente con el rol estándar STUDENT.
-  ///
-  /// Se vuelve a comprobar el rol aunque el servicio lo establezca por defecto,
-  /// para impedir que este límite dependa de la interfaz o del llamador.
   Future<void> registerUser(UserModel user) async {
     if (user.role != AppRoles.student) {
       throw AuthRepositoryException(
@@ -67,7 +54,6 @@ class AuthRepository {
     }
   }
 
-  /// Recupera un usuario por su clave primaria local.
   Future<UserModel?> getUserById(String id) async {
     try {
       final rows = await (await _database.database).query(
@@ -87,7 +73,6 @@ class AuthRepository {
   }
 }
 
-/// Error de persistencia que conserva la causa original para diagnóstico.
 class AuthRepositoryException implements Exception {
   const AuthRepositoryException(this.message, {this.cause});
 

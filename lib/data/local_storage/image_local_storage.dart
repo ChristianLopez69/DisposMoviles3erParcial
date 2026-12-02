@@ -6,14 +6,10 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../core/constants/app_config.dart';
 
-/// Copia, verifica y elimina fotografías dentro del almacenamiento privado.
 class ImageLocalStorage {
   ImageLocalStorage({this.rootDirectory});
-
-  /// Directorio alternativo inyectable para pruebas; por defecto usa el privado.
   final Directory? rootDirectory;
 
-  /// Copia una imagen seleccionada a la carpeta privada y devuelve su ruta.
   Future<String> savePickedImage(File sourceImage) async {
     if (!await sourceImage.exists()) {
       throw FileSystemException(
@@ -37,17 +33,12 @@ class ImageLocalStorage {
     return copiedFile.path;
   }
 
-  /// Indica si la ruta apunta a un archivo existente dentro del directorio privado.
   Future<bool> imageExists(String imagePath) async {
     final safePath = await _resolvePrivateImagePath(imagePath);
     if (safePath == null) return false;
     return File(safePath).exists();
   }
 
-  /// Elimina solo el archivo indicado si está contenido en la carpeta privada.
-  ///
-  /// Devuelve false para rutas vacías, externas o que ya no existen. No elimina
-  /// carpetas ni sigue enlaces simbólicos, evitando borrar datos ajenos a la app.
   Future<bool> deleteImage(String? imagePath) async {
     if (imagePath == null || imagePath.isEmpty) return false;
 

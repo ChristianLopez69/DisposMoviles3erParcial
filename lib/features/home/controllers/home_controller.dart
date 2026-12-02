@@ -15,29 +15,14 @@ class HomeController extends GetxController {
 
   final AuthService _authService;
   final ReportRepository _reportRepository;
-
-  /// Filas obtenidas de SQLite, antes de aplicar los filtros visuales del ADMIN.
   final RxList<ProblemReportModel> reports = <ProblemReportModel>[].obs;
-
-  /// Estado del refresco inicial o manual del dashboard.
   final RxBool isLoading = false.obs;
-
-  /// Estado elegido para filtrar los reportes; TODOS equivale a sin filtro.
   final RxString selectedStatus = 'TODOS'.obs;
-
-  /// Urgencia elegida; TODAS equivale a sin filtro.
   final RxString selectedUrgency = 'TODAS'.obs;
-
-  /// Cuenta activa; el tablero vuelve a login si la sesión ya no existe.
   UserModel? get currentUser => _authService.currentUser.value;
-
-  /// Solo ADMIN necesita filtros de gestión global.
   bool get isAdmin => currentUser?.role == AppRoles.admin;
-
-  /// Indica si el perfil es el reportante estándar.
   bool get isStudent => currentUser?.role == AppRoles.student;
 
-  /// Reportes visibles tras aplicar filtros en memoria.
   List<ProblemReportModel> get visibleReports {
     return reports
         .where((report) {
@@ -52,36 +37,25 @@ class HomeController extends GetxController {
         .toList(growable: false);
   }
 
-  /// Número de reportes de acuerdo con la fila actualmente cargada.
   int get totalCount => reports.length;
 
-  /// Reportes todavía pendientes o en atención.
   int get activeCount => reports
       .where((report) => report.status != ReportStatuses.resolved)
       .length;
 
-  /// Reportes ya finalizados.
   int get resolvedCount => reports
       .where((report) => report.status == ReportStatuses.resolved)
       .length;
 
-  /// Conteo individual de un estado para el panel tipo consola del ADMIN.
   int countByStatus(String status) =>
       reports.where((report) => report.status == status).length;
 
-  /// Bloques/ubicaciones ordenados por cantidad, sin aplicar filtros del feed.
-  ///
-  /// Cuando la ubicación contiene un bloque o edificio explícito, agrupa las
-  /// aulas y espacios bajo ese edificio. Si no hay ese dato, utiliza la primera
-  /// parte legible de la ubicación para no descartar reportes.
   List<ReportStatistic> get mostReportedLocations =>
       _rankReportsBy((report) => _locationGroup(report.location));
 
-  /// Categorías más frecuentes, por ejemplo Eléctrico o Infraestructura.
   List<ReportStatistic> get mostCommonProblemTypes =>
       _rankReportsBy((report) => report.category);
 
-  /// Estados y urgencias que pueden usarse en los chips del dashboard.
   static const List<String> statusFilters = <String>[
     'TODOS',
     ...ReportStatuses.values,
@@ -97,7 +71,6 @@ class HomeController extends GetxController {
     loadReports();
   }
 
-  /// Lee datos propios para STUDENT y todos los datos solo para ADMIN.
   Future<void> loadReports() async {
     final user = currentUser;
     if (user == null) {
@@ -121,17 +94,14 @@ class HomeController extends GetxController {
     }
   }
 
-  /// Actualiza el filtro de estado y hace que Obx reconstruya el listado.
   void setStatusFilter(String status) {
     selectedStatus.value = status;
   }
 
-  /// Actualiza el filtro de urgencia.
   void setUrgencyFilter(String urgency) {
     selectedUrgency.value = urgency;
   }
 
-  /// Marca desde la tarjeta un incidente como resuelto; solo ADMIN puede hacerlo.
   Future<void> markResolved(ProblemReportModel report) async {
     final requester = currentUser;
     if (requester == null) {
@@ -171,7 +141,6 @@ class HomeController extends GetxController {
     }
   }
 
-  /// Cierra la sesión reactiva y elimina la pila de navegación anterior.
   void logout() {
     _authService.logout();
     Get.offAllNamed(AppRoutes.login);
@@ -229,7 +198,6 @@ class HomeController extends GetxController {
   }
 }
 
-/// Una fila agregada para mostrar la frecuencia de ubicación o categoría.
 class ReportStatistic {
   const ReportStatistic({required this.label, required this.count});
 

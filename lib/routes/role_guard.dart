@@ -5,7 +5,6 @@ import '../core/constants/app_roles.dart';
 import '../routes/app_routes.dart';
 import '../services/auth_service.dart';
 
-/// Rechaza navegación directa a destinos sin sesión o con rol incompatible.
 class RoleGuard extends GetMiddleware {
   RoleGuard({required this.allowedRoles});
 

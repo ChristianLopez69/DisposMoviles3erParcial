@@ -1,4 +1,3 @@
-/// Rutas con nombre utilizadas por GetX en las pantallas de autenticación.
 class AppRoutes {
   AppRoutes._();
 

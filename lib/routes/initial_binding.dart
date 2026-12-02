@@ -11,10 +11,6 @@ import '../services/auth_service.dart';
 import '../services/gemini_backend_service.dart';
 import '../services/image_service.dart';
 
-/// Registra infraestructura compartida una vez antes de construir las rutas.
-///
-/// La instancia de SQLite llega ya abierta desde `main`; así los repositorios
-/// usan exactamente la base inicializada y sembrada durante el arranque.
 class InitialBinding extends Bindings {
   InitialBinding(this._database);
 
@@ -34,8 +30,7 @@ class InitialBinding extends Bindings {
       () => ReportRepository(Get.find<AppDatabase>()),
       fenix: true,
     );
-    // La sesión vive en memoria entre cambios de ruta; recrear el servicio
-    // al destruir AuthController borraría al usuario recién autenticado.
+
     Get.put<AuthService>(
       AuthService(Get.find<AuthRepository>()),
       permanent: true,

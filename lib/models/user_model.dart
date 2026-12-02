@@ -1,9 +1,7 @@
 import '../core/constants/app_roles.dart';
 import '../core/constants/database_constants.dart';
 
-/// Representa una cuenta local, sin guardar nunca la contraseña original.
 class UserModel {
-  /// Crea un usuario con hash y sal ya calculados.
   const UserModel({
     required this.id,
     required this.email,
@@ -15,31 +13,15 @@ class UserModel {
     this.isActive = true,
   });
 
-  /// Identificador local estable almacenado como texto.
   final String id;
-
-  /// Correo de inicio de sesión; no se restringe su formato ni dominio.
   final String email;
-
-  /// Hash SHA-256 de la contraseña combinado con `salt`.
   final String passwordHash;
-
-  /// Sal aleatoria hexadecimal única para la contraseña de este usuario.
   final String salt;
-
-  /// Rol de acceso: `ADMIN` o `STUDENT`.
   final String role;
-
-  /// Fecha UTC de creación serializada en formato ISO-8601.
   final DateTime createdAt;
-
-  /// Fecha UTC de la última modificación serializada en formato ISO-8601.
   final DateTime updatedAt;
-
-  /// Indica si la cuenta está habilitada para iniciar sesión.
   final bool isActive;
 
-  /// Convierte el modelo al mapa de columnas de SQLite.
   Map<String, Object?> toMap() {
     return <String, Object?>{
       DatabaseConstants.id: id,
@@ -53,7 +35,6 @@ class UserModel {
     };
   }
 
-  /// Reconstruye un usuario desde una fila SQLite.
   factory UserModel.fromMap(Map<String, Object?> map) {
     return UserModel(
       id: map[DatabaseConstants.id] as String,
@@ -67,7 +48,6 @@ class UserModel {
     );
   }
 
-  /// Crea una copia permitiendo cambiar campos puntuales.
   UserModel copyWith({
     String? id,
     String? email,
@@ -90,6 +70,5 @@ class UserModel {
     );
   }
 
-  /// Comprueba si el rol corresponde al perfil reportante estándar.
   bool get isStandardReporter => role == AppRoles.student;
 }

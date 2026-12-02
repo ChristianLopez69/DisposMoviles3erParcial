@@ -8,20 +8,12 @@ import '../../core/utils/password_hasher.dart';
 import '../../models/user_model.dart';
 import 'bootstrap_admin_credentials.dart';
 
-/// Administra la apertura, el esquema, las migraciones y el seed de SQLite.
 class AppDatabase {
   AppDatabase({this.databasePath});
-
-  /// Permite indicar una ruta alternativa para pruebas; normalmente es null.
   final String? databasePath;
-
   Database? _database;
   Future<Database>? _openingDatabase;
 
-  /// Abre la base local y, si se suministran credenciales, crea el ADMIN inicial.
-  ///
-  /// El seed es idempotente: una instalación que ya tenga un ADMIN no lo
-  /// sobrescribe. Las cuentas normales deben crearse mediante [createUser].
   Future<Database> initialize({
     BootstrapAdminCredentials? bootstrapAdmin,
   }) async {
@@ -32,10 +24,7 @@ class AppDatabase {
     return database;
   }
 
-  /// Devuelve la base abierta o la abre sin insertar credenciales implícitas.
   Future<Database> get database => _openDatabase();
-
-  /// Registra solamente perfiles estándar para impedir altas normales como ADMIN.
   Future<void> createUser(UserModel user) async {
     if (user.role != AppRoles.student) {
       throw ArgumentError.value(
@@ -50,7 +39,6 @@ class AppDatabase {
     );
   }
 
-  /// Cierra SQLite y permite que una siguiente inicialización abra otra conexión.
   Future<void> close() async {
     final database = _database;
     if (database == null) return;
@@ -97,7 +85,6 @@ class AppDatabase {
     );
   }
 
-  /// Crea las tablas relacionales e índices de la versión inicial.
   Future<void> _createSchema(Database database) async {
     await database.execute('''
       CREATE TABLE ${DatabaseConstants.usersTable} (
@@ -159,18 +146,15 @@ class AppDatabase {
     ''');
 
     await database.execute(
-      // Acelera la carga de reportes de una cuenta específica.
       'CREATE INDEX idx_problem_reports_user_id '
       'ON ${DatabaseConstants.reportsTable} (${DatabaseConstants.userId})',
     );
     await database.execute(
-      // Acelera los listados filtrados por estado de atención.
       'CREATE INDEX idx_problem_reports_status '
       'ON ${DatabaseConstants.reportsTable} (${DatabaseConstants.status})',
     );
   }
 
-  /// Aplica cada migración pendiente en orden al incrementar la versión.
   Future<void> _runMigrations(
     Database database,
     int oldVersion,
@@ -188,7 +172,6 @@ class AppDatabase {
     }
   }
 
-  /// Inserta el administrador dentro de una transacción si aún no hay ninguno.
   Future<void> _seedAdminIfMissing(
     Database database,
     BootstrapAdminCredentials credentials,
@@ -224,7 +207,6 @@ class AppDatabase {
     });
   }
 
-  /// Crea un identificador local impredecible sin añadir otro paquete.
   String _createLocalId() {
     return '${DateTime.now().microsecondsSinceEpoch}-'
         '${PasswordHasher.generateSalt(lengthBytes: 8)}';

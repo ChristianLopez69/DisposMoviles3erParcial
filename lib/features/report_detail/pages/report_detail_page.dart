@@ -9,7 +9,6 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../models/problem_report_model.dart';
 import '../controllers/report_detail_controller.dart';
 
-/// Presenta la ficha completa y, para ADMIN, controles de gestión del reporte.
 class ReportDetailPage extends GetView<ReportDetailController> {
   const ReportDetailPage({super.key});
 

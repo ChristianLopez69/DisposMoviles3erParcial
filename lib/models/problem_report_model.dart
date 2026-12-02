@@ -1,8 +1,6 @@
 import '../core/constants/database_constants.dart';
 
-/// Datos locales del problema reportado y de su fotografía asociada.
 class ProblemReportModel {
-  /// Crea un reporte listo para persistirse en SQLite.
   const ProblemReportModel({
     required this.id,
     required this.userId,
@@ -19,46 +17,20 @@ class ProblemReportModel {
     this.aiAnalysis,
   });
 
-  /// Identificador local del reporte.
   final String id;
-
-  /// Identificador de la cuenta que creó el reporte.
   final String userId;
-
-  /// Perfil del reportante (estudiante, docente o administrativo).
   final String reporterType;
-
-  /// Resumen breve del problema.
   final String title;
-
-  /// Descripción detallada escrita por quien reporta.
   final String description;
-
-  /// Ubicación del problema dentro del campus.
   final String location;
-
-  /// Categoría asignada al incidente.
   final String category;
-
-  /// Nivel de urgencia, guardado como texto para conservar legibilidad.
   final String urgency;
-
-  /// Estado actual del flujo de atención del reporte.
   final String status;
-
-  /// Ruta absoluta de la imagen privada, si el reporte tiene fotografía.
   final String? imagePath;
-
-  /// Campo reservado para guardar posteriormente un análisis de IA local.
   final String? aiAnalysis;
-
-  /// Fecha UTC de creación serializada en formato ISO-8601.
   final DateTime createdAt;
-
-  /// Fecha UTC de la última modificación serializada en formato ISO-8601.
   final DateTime updatedAt;
 
-  /// Convierte el reporte al mapa de columnas de SQLite.
   Map<String, Object?> toMap() {
     return <String, Object?>{
       DatabaseConstants.id: id,
@@ -77,7 +49,6 @@ class ProblemReportModel {
     };
   }
 
-  /// Reconstruye un reporte desde una fila SQLite.
   factory ProblemReportModel.fromMap(Map<String, Object?> map) {
     return ProblemReportModel(
       id: map[DatabaseConstants.id] as String,
@@ -96,7 +67,6 @@ class ProblemReportModel {
     );
   }
 
-  /// Crea una copia permitiendo cambiar campos puntuales del reporte.
   ProblemReportModel copyWith({
     String? id,
     String? userId,

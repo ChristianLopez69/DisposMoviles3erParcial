@@ -13,7 +13,6 @@ import '../features/report_detail/pages/report_detail_page.dart';
 import 'app_routes.dart';
 import 'role_guard.dart';
 
-/// Tabla central de rutas, vistas, bindings y controles básicos de acceso.
 class AppPages {
   AppPages._();
 

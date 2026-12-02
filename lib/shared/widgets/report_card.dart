@@ -7,7 +7,6 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/problem_report_model.dart';
 
-/// Tarjeta común del dashboard con miniatura, metadatos técnicos e insignias.
 class ReportCard extends StatelessWidget {
   const ReportCard({
     required this.report,

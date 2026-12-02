@@ -9,7 +9,6 @@ import 'data/database/bootstrap_admin_credentials.dart';
 import 'routes/app_pages.dart';
 import 'routes/initial_binding.dart';
 
-/// Inicializa SQLite y su seed antes de que GetMaterialApp cargue las rutas.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final database = AppDatabase();
@@ -62,7 +61,6 @@ class CampusPulseApp extends StatelessWidget {
   }
 }
 
-/// Muestra un error de arranque explícito si SQLite o su configuración fallan.
 class StartupFailureApp extends StatelessWidget {
   const StartupFailureApp({required this.error, super.key});
 

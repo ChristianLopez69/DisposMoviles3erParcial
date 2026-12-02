@@ -12,7 +12,6 @@ import '../../../models/user_model.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/image_service.dart';
 
-/// Obtiene detalles locales y aplica operaciones administrativas o del propietario.
 class ReportDetailController extends GetxController {
   ReportDetailController(
     this._authService,
@@ -24,10 +23,8 @@ class ReportDetailController extends GetxController {
   final ImageService _imageService;
   final ReportRepository _reportRepository;
 
-  /// Reporte autorizado para la sesión actual.
   final Rxn<ProblemReportModel> report = Rxn<ProblemReportModel>();
 
-  /// Estados de lectura y escritura observados por la página con Obx.
   final RxBool isLoading = false.obs;
   final RxBool isUpdatingStatus = false.obs;
   final RxBool isDeleting = false.obs;
@@ -41,7 +38,6 @@ class ReportDetailController extends GetxController {
     loadReport();
   }
 
-  /// Resuelve el ID desde argumentos de ruta y solicita al repositorio autorizado.
   Future<void> loadReport() async {
     final requester = currentUser;
     final reportId = _readReportId(Get.arguments);
@@ -72,7 +68,6 @@ class ReportDetailController extends GetxController {
     }
   }
 
-  /// ADMIN cambia estado validado y persiste el cambio antes de reflejarlo en UI.
   Future<void> updateStatus(String nextStatus) async {
     final loadedReport = report.value;
     final requester = currentUser;
@@ -111,11 +106,6 @@ class ReportDetailController extends GetxController {
     }
   }
 
-  /// Borra primero la fotografía privada y después el registro SQLite.
-  ///
-  /// El orden prioriza no dejar archivos huérfanos. Si la eliminación física
-  /// falla, el registro se conserva para permitir reintentar; si SQLite falla
-  /// después de borrar la foto, se informa explícitamente del estado parcial.
   Future<void> deleteReport() async {
     final loadedReport = report.value;
     final requester = currentUser;
@@ -152,7 +142,6 @@ class ReportDetailController extends GetxController {
     }
   }
 
-  /// Solicita confirmación antes de realizar el borrado irreversible.
   Future<void> confirmDelete() async {
     final shouldDelete = await Get.dialog<bool>(
       AlertDialog(

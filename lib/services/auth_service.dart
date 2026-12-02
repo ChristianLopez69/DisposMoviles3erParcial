@@ -6,22 +6,14 @@ import '../core/utils/password_hasher.dart';
 import '../data/repositories/auth_repository.dart';
 import '../models/user_model.dart';
 
-/// Orquesta registro, autenticación y sesión reactiva en memoria.
-///
-/// La sesión no se conserva entre reinicios en esta fase: evita introducir un
-/// mecanismo de persistencia de credenciales que aún no tiene UX definida.
 class AuthService {
   AuthService(this._authRepository);
 
   final AuthRepository _authRepository;
-
-  /// Usuario autenticado accesible de forma reactiva por controladores GetX.
   final Rxn<UserModel> currentUser = Rxn<UserModel>();
 
-  /// Atajo que permite a la UI decidir qué destino corresponde al rol activo.
   bool get isAdmin => currentUser.value?.role == AppRoles.admin;
 
-  /// Crea un usuario público; el rol nunca proviene del formulario.
   Future<UserModel> register({
     required String email,
     required String password,
@@ -56,7 +48,6 @@ class AuthService {
     }
   }
 
-  /// Autentica por correo o ID local sin validar formato de correo.
   Future<UserModel> login({
     required String identifier,
     required String password,
@@ -83,7 +74,6 @@ class AuthService {
     }
   }
 
-  /// Cierra la sesión activa y borra el usuario reactivo en memoria.
   void logout() {
     currentUser.value = null;
   }
@@ -94,7 +84,6 @@ class AuthService {
   }
 }
 
-/// Fallo de autenticación con mensaje apto para la interfaz.
 class AuthException implements Exception {
   const AuthException(this.message, {this.cause});
 

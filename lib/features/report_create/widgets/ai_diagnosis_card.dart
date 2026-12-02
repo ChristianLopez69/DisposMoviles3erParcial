@@ -40,26 +40,18 @@ class AiDiagnosisCard extends StatelessWidget {
                 isPlaceholder: title.isEmpty,
               ),
               const SizedBox(height: 12),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: _ReadOnlyAiField(
-                      label: 'Categoría',
-                      value: category.isEmpty ? 'Pendiente' : category,
-                      icon: Icons.folder_outlined,
-                      isPlaceholder: category.isEmpty,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _ReadOnlyAiField(
-                      label: 'Prioridad',
-                      value: title.isEmpty ? 'Pendiente' : urgency,
-                      icon: Icons.flag_outlined,
-                      isPlaceholder: title.isEmpty,
-                    ),
-                  ),
-                ],
+              _ReadOnlyAiField(
+                label: 'Categoría',
+                value: category.isEmpty ? 'Por definir' : category,
+                icon: Icons.category_outlined,
+                isPlaceholder: category.isEmpty,
+              ),
+              const SizedBox(height: 12),
+              _ReadOnlyAiField(
+                label: 'Prioridad',
+                value: urgency.isEmpty ? 'Por definir' : urgency,
+                icon: Icons.priority_high_rounded,
+                isPlaceholder: urgency.isEmpty,
               ),
               const SizedBox(height: 16),
               TextFormField(

@@ -6,7 +6,6 @@ import 'package:path/path.dart' as path;
 
 import '../core/constants/app_config.dart';
 
-/// Campos normalizados que devuelve el análisis de Gemini.
 class GeminiAnalysisResult {
   const GeminiAnalysisResult({
     required this.suggestedTitle,
@@ -21,13 +20,12 @@ class GeminiAnalysisResult {
   final String technicalDescription;
 }
 
-/// Envía la fotografía y ubicación a la API de Gemini con respaldo automático.
 class GeminiBackendService {
   GeminiBackendService({
     Dio? dio,
     String? apiKey,
-    Duration connectTimeout = const Duration(seconds: 12),
-    Duration receiveTimeout = const Duration(seconds: 25),
+    Duration connectTimeout = const Duration(seconds: 15),
+    Duration receiveTimeout = const Duration(seconds: 35),
   }) : _apiKey = apiKey ?? AppConfig.geminiApiKey,
        _dio =
            dio ??
@@ -35,7 +33,7 @@ class GeminiBackendService {
              BaseOptions(
                connectTimeout: connectTimeout,
                receiveTimeout: receiveTimeout,
-               sendTimeout: const Duration(seconds: 25),
+               sendTimeout: const Duration(seconds: 35),
                headers: const <String, String>{
                  'Content-Type': 'application/json',
                  'Accept': 'application/json',
@@ -47,12 +45,75 @@ class GeminiBackendService {
   final Dio _dio;
   final String _apiKey;
 
-  /// Lista de modelos ordenados por menor latencia y disponibilidad gratuita.
-  static const List<String> _models = <String>[
-    'gemini-2.5-flash-lite',
-    'gemini-2.5-flash',
-    'gemini-3.8-flash',
+  List<String>? _cachedModels;
+
+  static const List<String> campusCategories = <String>[
+    'Infraestructura',
+    'Eléctrico e Iluminación',
+    'Plomería / Agua',
+    'Mobiliario',
+    'Equipos / TI',
+    'Cerraduras y Ventanas',
+    'Climatización / Ventilación',
+    'Limpieza',
+    'Áreas Verdes',
+    'Seguridad y Accesibilidad',
   ];
+
+  Future<List<String>> _obtenerModelosActivos(String key) async {
+    if (_cachedModels != null && _cachedModels!.isNotEmpty) {
+      return _cachedModels!;
+    }
+
+    final urlModelos =
+        'https://generativelanguage.googleapis.com/v1beta/models?key=$key';
+    final res = await _dio.get<Object?>(urlModelos);
+
+    final body = res.data is String ? jsonDecode(res.data as String) : res.data;
+    if (body is! Map) {
+      throw const GeminiBackendException(
+        'No se pudo leer la lista de modelos activos de tu API Key.',
+      );
+    }
+
+    final listaRaw = (body['models'] as List?) ?? <Object?>[];
+    final compatibles = listaRaw
+        .whereType()
+        .where((m) {
+          final metodos = List<String>.from(
+            (m['supportedGenerationMethods'] as List?) ?? <String>[],
+          );
+          final nombre = m['name']?.toString() ?? '';
+          return metodos.contains('generateContent') &&
+              nombre.contains('gemini') &&
+              !nombre.contains('vision') &&
+              !nombre.contains('embedding') &&
+              !nombre.contains('thinking') &&
+              !nombre.contains('image');
+        })
+        .map((m) => m['name'].toString().replaceFirst('models/', ''))
+        .toList();
+
+    if (compatibles.isEmpty) {
+      throw const GeminiBackendException(
+        'No se encontraron modelos Gemini activos para esta clave.',
+      );
+    }
+
+    compatibles.sort((a, b) {
+      int score(String m) {
+        if (m.contains('flash-lite')) return 0;
+        if (m.contains('2.5-flash')) return 1;
+        if (m.contains('flash')) return 2;
+        return 3;
+      }
+
+      return score(a).compareTo(score(b));
+    });
+
+    _cachedModels = compatibles;
+    return compatibles;
+  }
 
   Future<GeminiAnalysisResult> analyzeImage({
     required String imagePath,
@@ -62,7 +123,7 @@ class GeminiBackendService {
     final cleanKey = _apiKey.trim();
     if (cleanKey.isEmpty) {
       throw const GeminiBackendException(
-        'Falta configurar GEMINI_API_KEY al ejecutar la aplicación.',
+        'Falta configurar GEMINI_API_KEY en app_config.dart.',
       );
     }
 
@@ -74,62 +135,74 @@ class GeminiBackendService {
     }
 
     try {
+      final modelos = await _obtenerModelosActivos(cleanKey);
+
       final bytes = await imageFile.readAsBytes();
       final base64Image = base64Encode(bytes);
       final mimeType = _resolveMimeType(imageFile.path);
+      final cleanLocation = location?.trim().isNotEmpty == true
+          ? location!.trim()
+          : 'No especificada';
 
       final prompt =
           '''
-Eres un asistente técnico de mantenimiento universitario (UCB).
-Analiza la fotografía adjunta y diagnostica el problema o incidencia visible.
-Ubicación reportada: ${location?.trim().isNotEmpty == true ? location!.trim() : 'No especificada'}.
-Contexto adicional: ${context?.trim().isNotEmpty == true ? context!.trim() : 'Reporte de estudiante'}.
+Eres un inspector técnico de mantenimiento de la universidad (UCB). Analiza la fotografía adjunta (Ubicación: $cleanLocation).
 
-Responde ÚNICAMENTE con un objeto JSON válido con estas 4 claves exactas en español:
-- "title": título corto y claro del problema (máximo 60 caracteres).
-- "category": exactamente una de estas opciones: "Infraestructura", "Eléctrico", "Limpieza", "Mobiliario", "Equipos/TI", "Seguridad", "Otro".
-- "urgency": exactamente una de estas opciones: "BAJA", "MEDIA", "ALTA", "CRITICA".
-- "technicalDescription": descripción técnica breve y objetiva de lo que se observa y la acción recomendada (2 a 3 oraciones).
+Reglas estrictas de validación:
+1. Evalúa si la imagen muestra un problema real de mantenimiento, daño físico, falla o riesgo dentro de un campus universitario que encaje en una de estas 10 categorías:
+   - Infraestructura (grietas, paredes, techos, pisos, filtraciones, pintura dañada)
+   - Eléctrico e Iluminación (cables sueltos/expuestos, tomacorrientes rotos, lámparas o tubos LED dañados/caídos)
+   - Plomería / Agua (fugas, grifos goteando, inodoros o lavamanos rotos, charcos por tuberías)
+   - Mobiliario (pupitres, sillas, escritorios o pizarras rotas, rayadas o inestables)
+   - Equipos / TI (proyectores dañados, monitores rotos, cables de red arrancados en laboratorios)
+   - Cerraduras y Ventanas (chapas rotas, puertas descuadradas, vidrios rajados o rotos, persianas caídas)
+   - Climatización / Ventilación (aires acondicionados dañados o goteando, ventiladores rotos, rejillas dañadas)
+   - Limpieza (basura acumulada, derrames en pisos, baños sucios, grafitis)
+   - Áreas Verdes (ramas caídas, jardines descuidados, bancas exteriores dañadas, problemas de riego)
+   - Seguridad y Accesibilidad (extintores vencidos o caídos, señalética rota, barandas sueltas, rampas obstruidas o dañadas)
+2. Si la imagen muestra personas, selfies, mascotas, comida, cuadernos, objetos personales, capturas de pantalla, memes, o una instalación limpia y en buen estado SIN ningún daño o problema visible, debes responder con "isValidIncident": false.
+
+Responde SOLO con un JSON válido (sin markdown ni texto extra) con estas claves exactas en español:
+{
+  "isValidIncident": true o false,
+  "rejectionReason": "si isValidIncident es false, escribe un mensaje claro y breve para el usuario indicando que no se detecta ningún daño ni problema de mantenimiento en la imagen (ej. 'En esta imagen no se detecta ningún daño o problema de mantenimiento del campus.'); si es true, deja cadena vacía",
+  "title": "título corto y claro del problema (máx 60 caracteres)",
+  "category": "exactamente una de las 10 categorías listadas arriba",
+  "urgency": "una de: BAJA, MEDIA, ALTA, CRITICA",
+  "technicalDescription": "descripción técnica breve de lo observado y acción recomendada (2 a 3 oraciones)"
+}
 ''';
 
-      DioException? lastTransientError;
-
-      for (int i = 0; i < _models.length; i++) {
-        final model = _models[i];
-        final url =
-            'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$cleanKey';
-
-        final generationConfig = <String, Object>{
-          'responseMimeType': 'application/json',
-          'temperature': 0.2,
-        };
-
-        // Desactiva el razonamiento interno en modelos 2.5 para responder en 2-3 segundos.
-        if (model.startsWith('gemini-2.5')) {
-          generationConfig['thinkingConfig'] = <String, Object>{
-            'thinkingBudget': 0,
-          };
-        }
-
-        final requestBody = <String, Object>{
-          'contents': <Object>[
-            <String, Object>{
-              'parts': <Object>[
-                <String, Object>{'text': prompt},
-                <String, Object>{
-                  'inline_data': <String, Object>{
-                    'mime_type': mimeType,
-                    'data': base64Image,
-                  },
+      final payload = <String, Object>{
+        'contents': <Object>[
+          <String, Object>{
+            'parts': <Object>[
+              <String, Object>{'text': prompt},
+              <String, Object>{
+                'inline_data': <String, Object>{
+                  'mime_type': mimeType,
+                  'data': base64Image,
                 },
-              ],
-            },
-          ],
-          'generationConfig': generationConfig,
-        };
+              },
+            ],
+          },
+        ],
+        'generationConfig': <String, Object>{
+          'temperature': 0.2,
+          'maxOutputTokens': 512,
+        },
+      };
+
+      DioException? lastTransientError;
+      final maxIntentos = modelos.length > 4 ? 4 : modelos.length;
+
+      for (int i = 0; i < maxIntentos; i++) {
+        final modeloActual = modelos[i];
+        final url =
+            'https://generativelanguage.googleapis.com/v1beta/models/$modeloActual:generateContent?key=$cleanKey';
 
         try {
-          final response = await _dio.post<Object?>(url, data: requestBody);
+          final response = await _dio.post<Object?>(url, data: payload);
           return _parseGeminiResponse(response.data);
         } on DioException catch (error) {
           final status = error.response?.statusCode;
@@ -138,9 +211,9 @@ Responde ÚNICAMENTE con un objeto JSON válido con estas 4 claves exactas en es
               error.type == DioExceptionType.connectionTimeout;
           final isRetryable =
               isTimeout || status == 503 || status == 429 || status == 404;
-          if (isRetryable && i < _models.length - 1) {
+
+          if (isRetryable && i < maxIntentos - 1) {
             lastTransientError = error;
-            await Future<void>.delayed(const Duration(milliseconds: 500));
             continue;
           }
           rethrow;
@@ -151,7 +224,7 @@ Responde ÚNICAMENTE con un objeto JSON válido con estas 4 claves exactas en es
         throw lastTransientError;
       }
       throw const GeminiBackendException(
-        'No se pudo obtener respuesta de ningún modelo disponible.',
+        'Ningún modelo disponible respondió a la solicitud.',
       );
     } on GeminiBackendException {
       rethrow;
@@ -188,47 +261,121 @@ Responde ÚNICAMENTE con un objeto JSON válido con estas 4 claves exactas en es
     final candidates = decoded['candidates'];
     if (candidates is! List || candidates.isEmpty) {
       throw const GeminiBackendException(
-        'La IA no devolvió ningún resultado para esta imagen.',
+        'El modelo no devolvió respuesta para esta imagen.',
       );
     }
 
     final content = (candidates.first as Map)['content'];
     final parts = content is Map ? content['parts'] : null;
-    final rawText = (parts is List && parts.isNotEmpty)
-        ? (parts.first as Map)['text']
-        : null;
+    if (parts is! List || parts.isEmpty) {
+      throw const GeminiBackendException('Respuesta vacía del modelo.');
+    }
 
-    if (rawText is! String || rawText.trim().isEmpty) {
-      throw const GeminiBackendException('La IA devolvió una respuesta vacía.');
+    final buffer = StringBuffer();
+    for (final part in parts) {
+      if (part is Map && part['text'] != null && part['thought'] != true) {
+        buffer.write(part['text']);
+      }
+    }
+
+    final rawText = buffer.toString().trim();
+    if (rawText.isEmpty) {
+      throw const GeminiBackendException('La IA devolvió un texto vacío.');
     }
 
     final cleanJson = rawText
         .replaceAll('```json', '')
         .replaceAll('```', '')
         .trim();
+
     final parsed = jsonDecode(cleanJson);
     if (parsed is! Map) {
       throw const GeminiBackendException(
-        'El JSON generado por la IA no tiene la estructura esperada.',
+        'El JSON generado no tiene la estructura esperada.',
       );
     }
 
-    String readRequiredString(String key) {
+    // Validación de límite: rechaza imágenes sin daños o ajenas al campus
+    final isValid = parsed['isValidIncident'];
+    if (isValid == false || isValid?.toString().toLowerCase() == 'false') {
+      final reason = parsed['rejectionReason']?.toString().trim();
+      throw GeminiBackendException(
+        (reason != null && reason.isNotEmpty) ? reason : 'En esta imagen no se detecta ningún daño ni problema de mantenimiento del campus.',
+      );
+    }
+
+    String readField(String key, String fallback) {
       final value = parsed[key];
-      if (value is! String || value.trim().isEmpty) {
-        throw GeminiBackendException(
-          'Falta el campo "$key" en el diagnóstico de la IA.',
-        );
+      if (value is String && value.trim().isNotEmpty) {
+        return value.trim();
       }
-      return value.trim();
+      return fallback;
     }
 
     return GeminiAnalysisResult(
-      suggestedTitle: readRequiredString('title'),
-      category: readRequiredString('category'),
-      urgency: readRequiredString('urgency'),
-      technicalDescription: readRequiredString('technicalDescription'),
+      suggestedTitle: readField('title', 'Incidencia detectada en campus'),
+      category: _normalizeCategory(readField('category', 'Infraestructura')),
+      urgency: _normalizeUrgency(readField('urgency', 'MEDIA')),
+      technicalDescription: readField(
+        'technicalDescription',
+        'Se requiere inspección técnica en el área reportada.',
+      ),
     );
+  }
+
+  String _normalizeCategory(String raw) {
+    final lower = raw.toLowerCase().trim();
+    for (final item in campusCategories) {
+      if (item.toLowerCase() == lower) return item;
+    }
+    if (lower.contains('eléctr') ||
+        lower.contains('electr') ||
+        lower.contains('ilumin')) {
+      return 'Eléctrico e Iluminación';
+    }
+    if (lower.contains('plom') ||
+        lower.contains('agua') ||
+        lower.contains('fuga')) {
+      return 'Plomería / Agua';
+    }
+    if (lower.contains('mobil') ||
+        lower.contains('silla') ||
+        lower.contains('pupitre')) {
+      return 'Mobiliario';
+    }
+    if (lower.contains('equip') ||
+        lower.contains('ti') ||
+        lower.contains('proyector')) {
+      return 'Equipos / TI';
+    }
+    if (lower.contains('cerrad') ||
+        lower.contains('ventana') ||
+        lower.contains('puerta')) {
+      return 'Cerraduras y Ventanas';
+    }
+    if (lower.contains('climat') ||
+        lower.contains('ventil') ||
+        lower.contains('aire')) {
+      return 'Climatización / Ventilación';
+    }
+    if (lower.contains('limp') || lower.contains('basura')) {
+      return 'Limpieza';
+    }
+    if (lower.contains('verde') || lower.contains('jard')) {
+      return 'Áreas Verdes';
+    }
+    if (lower.contains('segur') || lower.contains('acces')) {
+      return 'Seguridad y Accesibilidad';
+    }
+    return 'Infraestructura';
+  }
+
+  String _normalizeUrgency(String raw) {
+    final upper = raw.toUpperCase();
+    if (upper.contains('CRIT')) return 'CRITICA';
+    if (upper.contains('ALT')) return 'ALTA';
+    if (upper.contains('BAJ')) return 'BAJA';
+    return 'MEDIA';
   }
 
   String _resolveMimeType(String filePath) {
@@ -247,37 +394,28 @@ Responde ÚNICAMENTE con un objeto JSON válido con estas 4 claves exactas en es
 
   String _describeDioError(DioException error) {
     final status = error.response?.statusCode;
+    final apiMsg = (error.response?.data is Map)
+        ? (error.response?.data['error']?['message']?.toString() ?? '')
+        : '';
+
     if (status == 400 || status == 403) {
-      return 'La clave de acceso a la IA no es válida o no tiene permisos.';
-    }
-    if (status == 404) {
-      return 'El modelo de IA configurado no está disponible actualmente.';
+      return 'API Key rechazada ($status): ${apiMsg.isNotEmpty ? apiMsg : 'Verifica tus permisos.'}';
     }
     if (status == 429) {
-      return 'Se alcanzó el límite de consultas por minuto. Intenta de nuevo en unos segundos.';
+      return 'Se alcanzó el límite de consultas por minuto. Intenta en unos segundos.';
     }
     if (status == 503) {
-      return 'El servicio de IA tiene alta demanda en este momento. Intenta de nuevo en unos segundos.';
+      return 'Los servidores de Gemini tienen alta demanda en este momento. Intenta de nuevo en unos segundos.';
     }
     switch (error.type) {
       case DioExceptionType.connectionTimeout:
-        return 'Se agotó el tiempo de conexión con el servicio de IA.';
       case DioExceptionType.sendTimeout:
-        return 'Se agotó el tiempo al subir la fotografía.';
       case DioExceptionType.receiveTimeout:
-        return 'La IA tardó demasiado en analizar la imagen.';
-      case DioExceptionType.badResponse:
-        return 'El servicio de IA no pudo procesar la solicitud (código ${status ?? 'desconocido'}).';
+        return 'Tiempo de espera agotado. Revisa tu conexión a internet.';
       case DioExceptionType.connectionError:
-        return 'Sin conexión a internet para analizar la fotografía.';
-      case DioExceptionType.cancel:
-        return 'El análisis fue cancelado.';
-      case DioExceptionType.badCertificate:
-        return 'Error de seguridad al conectar con el servidor de IA.';
-      case DioExceptionType.transformTimeout:
-        return 'Tiempo agotado al procesar la respuesta.';
-      case DioExceptionType.unknown:
-        return 'Error de red al comunicarse con el servicio de IA.';
+        return 'Sin conexión a internet o DNS bloqueado en el dispositivo.';
+      default:
+        return 'Error del servicio de IA (${status ?? 'red'}). Intenta nuevamente.';
     }
   }
 }
