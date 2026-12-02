@@ -1,4 +1,4 @@
-import 'package:dio/dio.dart';
+//import 'package:dio/dio.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -49,10 +49,7 @@ class InitialBinding extends Bindings {
       fenix: true,
     );
     Get.lazyPut<GeminiBackendService>(
-      () => GeminiBackendService(
-        dio: Dio(),
-        baseUrl: AppConfig.geminiBackendBaseUrl,
-      ),
+      () => GeminiBackendService(apiKey: AppConfig.geminiApiKey),
       fenix: true,
     );
   }

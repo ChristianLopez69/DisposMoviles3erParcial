@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -7,7 +8,7 @@ import 'package:proyectofinaxd/services/gemini_backend_service.dart';
 
 void main() {
   group('GeminiBackendService', () {
-    test('envía multipart al backend y parsea el resultado tipado', () async {
+    test('envía la imagen a Gemini y parsea el resultado tipado', () async {
       final temporaryDirectory = await Directory.systemTemp.createTemp(
         'campus-pulse-ai-',
       );
@@ -17,35 +18,51 @@ void main() {
       );
       await image.writeAsBytes(<int>[1, 2, 3]);
 
-      final adapter = _StubAdapter(
-        responseBody:
-            '{"data":{"title":"Fuga de agua","category":"INFRAESTRUCTURA",'
-            '"urgency":"ALTA","technicalDescription":"Tubería con filtración."}}',
-      );
+      final geminiPayload = jsonEncode(<String, Object>{
+        'candidates': <Object>[
+          <String, Object>{
+            'content': <String, Object>{
+              'parts': <Object>[
+                <String, Object>{
+                  'text': jsonEncode(<String, String>{
+                    'title': 'Fuga de agua',
+                    'category': 'Infraestructura',
+                    'urgency': 'ALTA',
+                    'technicalDescription': 'Tubería con filtración.',
+                  }),
+                },
+              ],
+            },
+          },
+        ],
+      });
+
+      final adapter = _StubAdapter(responseBody: geminiPayload);
       final dio = Dio()..httpClientAdapter = adapter;
       addTearDown(() => dio.close(force: true));
+
       final service = GeminiBackendService(
         dio: dio,
-        baseUrl: 'https://backend.example.test/api',
+        apiKey: 'AIzaSyTestKey123',
       );
 
       final result = await service.analyzeImage(
         imagePath: image.path,
-        location: 'Edificio B',
+        location: 'Bloque B - Piso 2 - Baño',
       );
 
       expect(result.suggestedTitle, 'Fuga de agua');
-      expect(result.category, 'INFRAESTRUCTURA');
+      expect(result.category, 'Infraestructura');
       expect(result.urgency, 'ALTA');
       expect(result.technicalDescription, 'Tubería con filtración.');
       expect(adapter.lastRequest?.method, 'POST');
       expect(
-        adapter.lastRequest?.path,
-        'https://backend.example.test/api/reports/analyze',
+        adapter.lastRequest?.uri.toString(),
+        contains('generativelanguage.googleapis.com'),
       );
       expect(
-        adapter.lastRequest?.headers[Headers.contentTypeHeader],
-        startsWith('multipart/form-data'),
+        adapter.lastRequest?.uri.queryParameters['key'],
+        'AIzaSyTestKey123',
       );
     });
 
@@ -59,14 +76,27 @@ void main() {
       );
       await image.writeAsBytes(<int>[1]);
 
-      final adapter = _StubAdapter(
-        responseBody: '{"title":"Reporte sin los demás campos"}',
-      );
+      final incompletePayload = jsonEncode(<String, Object>{
+        'candidates': <Object>[
+          <String, Object>{
+            'content': <String, Object>{
+              'parts': <Object>[
+                <String, Object>{
+                  'text': '{"title":"Reporte sin los demás campos"}',
+                },
+              ],
+            },
+          },
+        ],
+      });
+
+      final adapter = _StubAdapter(responseBody: incompletePayload);
       final dio = Dio()..httpClientAdapter = adapter;
       addTearDown(() => dio.close(force: true));
+
       final service = GeminiBackendService(
         dio: dio,
-        baseUrl: 'https://backend.example.test',
+        apiKey: 'AIzaSyTestKey123',
       );
 
       await expectLater(
@@ -75,10 +105,8 @@ void main() {
       );
     });
 
-    test('no permite configurar el endpoint directo de Google', () async {
-      final service = GeminiBackendService(
-        baseUrl: 'https://generativelanguage.googleapis.com',
-      );
+    test('rechaza la solicitud si no se configuró GEMINI_API_KEY', () async {
+      final service = GeminiBackendService(apiKey: '');
 
       await expectLater(
         service.analyzeImage(imagePath: 'unused.jpg'),

@@ -23,7 +23,9 @@ class ImageService {
   Future<String?> _pickAndSave(ImageSource source) async {
     final selectedImage = await _imagePicker.pickImage(
       source: source,
-      imageQuality: 88,
+      maxWidth: 1024,
+      maxHeight: 1024,
+      imageQuality: 75,
     );
     if (selectedImage == null) return null;
 

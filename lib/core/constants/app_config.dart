@@ -41,4 +41,9 @@ class AppConfig {
     'BOOTSTRAP_ADMIN_PASSWORD',
     defaultValue: 'Admin1234',
   );
+
+  static const String geminiApiKey = String.fromEnvironment(
+    'GEMINI_API_KEY',
+    defaultValue: '',
+  );
 }
