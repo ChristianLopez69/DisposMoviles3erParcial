@@ -76,6 +76,11 @@ lib/
   la clave, envía la foto a la API de Gemini y exige un JSON con `title`,
   `category`, `urgency` y `technicalDescription`. Si la foto no muestra un
   problema del campus, Gemini la rechaza y se muestra el motivo.
+- **Verificación del diagnóstico:** Gemini devuelve el diagnóstico más probable
+  y hasta 2 alternativas. El usuario elige la que corresponde a su problema; si
+  ninguna sirve, toca *"Ninguna es correcta"*, escribe una aclaración corta y la
+  foto se vuelve a analizar con esa pista. En `ai_analysis` queda registrado si
+  el usuario eligió una alternativa o corrigió a la IA, para que el ADMIN lo vea.
 - **Categorías:** hay una sola lista oficial, `ReportCategories` en
   `core/constants/report_constants.dart`.
 - **Fotos:** se copian al almacenamiento privado al elegirlas; si se descarta
@@ -94,11 +99,13 @@ Flujo manual recomendado:
 
 1. Registrar un STUDENT, crear un reporte con foto y análisis IA, y verlo en el
    dashboard.
-2. Probar una foto que no sea un problema (selfie, comida): debe rechazarse.
-3. Descartar un borrador con foto y confirmar que se elimina.
-4. Entrar como ADMIN: ver todos los reportes, cambiar estados
+2. En una foto con varios objetos, elegir una alternativa distinta a la "más
+   probable" y luego probar *"Ninguna es correcta"* con una aclaración.
+3. Probar una foto que no sea un problema (selfie, comida): debe rechazarse.
+4. Descartar un borrador con foto y confirmar que se elimina.
+5. Entrar como ADMIN: ver todos los reportes, cambiar estados
    (`PENDIENTE` → `EN_REVISION` → `RESUELTO`) y eliminar uno.
-5. Abrir el detalle de un reporte ajeno como STUDENT: debe rechazarse.
+6. Abrir el detalle de un reporte ajeno como STUDENT: debe rechazarse.
 
 ## Trabajo en grupo (GitHub)
 

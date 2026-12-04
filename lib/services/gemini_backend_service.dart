@@ -7,18 +7,30 @@ import 'package:path/path.dart' as path;
 import '../core/constants/app_config.dart';
 import '../core/constants/report_constants.dart';
 
+/// Un diagnóstico posible para la foto.
+///
+/// El primero que devuelve Gemini es el más probable; [alternatives] trae
+/// otras interpretaciones para que el usuario elija si la IA se equivocó.
 class GeminiAnalysisResult {
   const GeminiAnalysisResult({
     required this.suggestedTitle,
     required this.category,
     required this.urgency,
     required this.technicalDescription,
+    this.alternatives = const <GeminiAnalysisResult>[],
   });
 
   final String suggestedTitle;
   final String category;
   final String urgency;
   final String technicalDescription;
+  final List<GeminiAnalysisResult> alternatives;
+
+  /// Diagnóstico principal seguido de sus alternativas.
+  List<GeminiAnalysisResult> get allOptions => <GeminiAnalysisResult>[
+    this,
+    ...alternatives,
+  ];
 }
 
 class GeminiBackendService {
@@ -47,6 +59,9 @@ class GeminiBackendService {
   final String _apiKey;
 
   List<String>? _cachedModels;
+
+  /// Cantidad máxima de diagnósticos alternativos que se muestran.
+  static const int maxAlternatives = 2;
 
   static const List<String> campusCategories = ReportCategories.values;
 
@@ -109,6 +124,7 @@ class GeminiBackendService {
     required String imagePath,
     String? location,
     String? context,
+    String? userHint,
   }) async {
     final cleanKey = _apiKey.trim();
     if (cleanKey.isEmpty) {
@@ -134,11 +150,21 @@ class GeminiBackendService {
       final cleanLocation = location?.trim().isNotEmpty == true
           ? location!.trim()
           : 'No especificada';
+      final cleanHint = userHint?.trim() ?? '';
+      final hintSection = cleanHint.isEmpty
+          ? ''
+          : '''
+
+IMPORTANTE: el usuario indicó que un análisis anterior fue incorrecto y aclara:
+"$cleanHint"
+Prioriza esa aclaración al elegir el diagnóstico principal, siempre que sea
+coherente con lo que se ve en la foto.
+''';
 
       final prompt =
           '''
 Eres un inspector técnico de mantenimiento de la universidad (UCB). Analiza la fotografía adjunta (Ubicación: $cleanLocation).
-
+$hintSection
 Reglas estrictas de validación:
 1. Evalúa si la imagen muestra un problema real de mantenimiento, daño físico, falla o riesgo dentro de un campus universitario que encaje en una de estas 10 categorías:
    - Infraestructura (grietas, paredes, techos, pisos, filtraciones, pintura dañada)
@@ -160,8 +186,21 @@ Responde SOLO con un JSON válido (sin markdown ni texto extra) con estas claves
   "title": "título corto y claro del problema (máx 60 caracteres)",
   "category": "exactamente una de las 10 categorías listadas arriba",
   "urgency": "una de: BAJA, MEDIA, ALTA, CRITICA",
-  "technicalDescription": "descripción técnica breve de lo observado y acción recomendada (2 a 3 oraciones)"
+  "technicalDescription": "descripción técnica breve de lo observado y acción recomendada (2 a 3 oraciones)",
+  "alternatives": [
+    {
+      "title": "otro problema que también podría verse en la foto",
+      "category": "una de las 10 categorías",
+      "urgency": "BAJA, MEDIA, ALTA o CRITICA",
+      "technicalDescription": "descripción técnica breve"
+    }
+  ]
 }
+
+En "alternatives" incluye hasta 2 interpretaciones DISTINTAS del diagnóstico
+principal (otro objeto dañado visible, otra causa posible u otra categoría).
+Ordénalas de más a menos probable. Si isValidIncident es false, deja la lista
+vacía.
 ''';
 
       final payload = <String, Object>{
@@ -182,7 +221,7 @@ Responde SOLO con un JSON válido (sin markdown ni texto extra) con estas claves
           'temperature': 0.2,
           // Los modelos con "thinking" gastan tokens antes de responder; con
           // 512 la respuesta podía cortarse y llegar vacía o con JSON roto.
-          'maxOutputTokens': 2048,
+          'maxOutputTokens': 4096,
           'responseMimeType': 'application/json',
         },
       };
@@ -308,12 +347,57 @@ Responde SOLO con un JSON válido (sin markdown ni texto extra) con estas claves
       );
     }
 
+    final mainTitle = readField('title');
     return GeminiAnalysisResult(
-      suggestedTitle: readField('title'),
+      suggestedTitle: mainTitle,
       category: _normalizeCategory(readField('category')),
       urgency: _normalizeUrgency(readField('urgency')),
       technicalDescription: readField('technicalDescription'),
+      alternatives: _parseAlternatives(parsed['alternatives'], mainTitle),
     );
+  }
+
+  /// Las alternativas son opcionales: se descartan las incompletas o
+  /// repetidas en vez de fallar todo el análisis.
+  List<GeminiAnalysisResult> _parseAlternatives(
+    Object? raw,
+    String mainTitle,
+  ) {
+    if (raw is! List) return const <GeminiAnalysisResult>[];
+
+    final seenTitles = <String>{mainTitle.toLowerCase()};
+    final options = <GeminiAnalysisResult>[];
+    for (final item in raw) {
+      if (item is! Map) continue;
+      String? field(String key) {
+        final value = item[key];
+        return value is String && value.trim().isNotEmpty
+            ? value.trim()
+            : null;
+      }
+
+      final title = field('title');
+      final category = field('category');
+      final urgency = field('urgency');
+      final description = field('technicalDescription');
+      if (title == null ||
+          category == null ||
+          urgency == null ||
+          description == null ||
+          !seenTitles.add(title.toLowerCase())) {
+        continue;
+      }
+      options.add(
+        GeminiAnalysisResult(
+          suggestedTitle: title,
+          category: _normalizeCategory(category),
+          urgency: _normalizeUrgency(urgency),
+          technicalDescription: description,
+        ),
+      );
+      if (options.length == maxAlternatives) break;
+    }
+    return List<GeminiAnalysisResult>.unmodifiable(options);
   }
 
   String _normalizeCategory(String raw) {

@@ -8,7 +8,6 @@ import 'data/database/bootstrap_admin_credentials.dart';
 import 'data/database/database_factory_initializer.dart';
 import 'routes/app_pages.dart';
 import 'routes/initial_binding.dart';
-
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 

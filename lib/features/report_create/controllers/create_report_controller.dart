@@ -56,6 +56,16 @@ class CreateReportController extends GetxController {
   /// Resultado técnico conservado aparte de la descripción final.
   final RxnString aiAnalysis = RxnString();
 
+  /// Diagnósticos posibles devueltos por la IA (el primero es el más probable).
+  final RxList<GeminiAnalysisResult> diagnosisOptions =
+      <GeminiAnalysisResult>[].obs;
+
+  /// Opción elegida por el usuario dentro de [diagnosisOptions].
+  final RxInt selectedOptionIndex = 0.obs;
+
+  /// Aclaración que el usuario escribió cuando ninguna opción era correcta.
+  final RxnString userHint = RxnString();
+
   bool get canPop => imagePath.value == null || isSaved.value;
 
   UserModel? get currentUser => _authService.currentUser.value;
@@ -133,14 +143,30 @@ class CreateReportController extends GetxController {
   void _resetAiFields() {
     hasAiResult.value = false;
     aiAnalysis.value = null;
+    diagnosisOptions.clear();
+    selectedOptionIndex.value = 0;
+    userHint.value = null;
     titleController.clear();
     categoryController.clear();
     descriptionController.clear();
     urgency.value = ReportUrgencies.medium;
   }
 
-  /// Envía la foto a Gemini y bloquea título, categoría y prioridad con su diagnóstico.
-  Future<void> analyzeWithAi() async {
+  /// Envía la foto a Gemini y muestra el diagnóstico con sus alternativas.
+  Future<void> analyzeWithAi() => _runAnalysis();
+
+  /// Vuelve a analizar la foto usando la aclaración del usuario, para cuando
+  /// ninguna de las opciones describe el problema que quiere reportar.
+  Future<void> reanalyzeWithHint(String hint) {
+    final cleanHint = hint.trim();
+    if (cleanHint.isEmpty) {
+      _showError('Escribe brevemente qué problema quieres reportar.');
+      return Future<void>.value();
+    }
+    return _runAnalysis(hint: cleanHint);
+  }
+
+  Future<void> _runAnalysis({String? hint}) async {
     final selectedPath = imagePath.value;
     if (selectedPath == null) {
       _showError('Primero toma o selecciona una fotografía.');
@@ -154,17 +180,18 @@ class CreateReportController extends GetxController {
         imagePath: selectedPath,
         location: fullLocation,
         context: 'Reporte universitario ${reporterType.value}',
+        userHint: hint,
       );
-      titleController.text = result.suggestedTitle;
-      categoryController.text = _normalizeCategory(result.category);
-      urgency.value = _normalizeUrgency(result.urgency);
-      descriptionController.text = result.technicalDescription;
-      aiAnalysis.value = result.technicalDescription;
+      userHint.value = hint;
+      diagnosisOptions.assignAll(result.allOptions);
+      selectOption(0);
       hasAiResult.value = true;
 
       Get.snackbar(
         'Análisis completado',
-        'La IA identificó el problema. Puedes ajustar la descripción si deseas.',
+        diagnosisOptions.length > 1
+            ? 'Revisa el diagnóstico y elige otra opción si la IA se equivocó.'
+            : 'La IA identificó el problema. Puedes ajustar la descripción si deseas.',
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: AppColors.elevatedSurface,
         colorText: AppColors.textPrimary,
@@ -174,6 +201,30 @@ class CreateReportController extends GetxController {
     } finally {
       isAnalyzing.value = false;
     }
+  }
+
+  /// Aplica al formulario el diagnóstico que el usuario confirmó.
+  void selectOption(int index) {
+    if (index < 0 || index >= diagnosisOptions.length) return;
+    final option = diagnosisOptions[index];
+    selectedOptionIndex.value = index;
+    titleController.text = option.suggestedTitle;
+    categoryController.text = _normalizeCategory(option.category);
+    urgency.value = _normalizeUrgency(option.urgency);
+    descriptionController.text = option.technicalDescription;
+    aiAnalysis.value = _buildAiAnalysisNote(option, index);
+  }
+
+  /// Texto que se guarda en `ai_analysis` para que el ADMIN sepa si el
+  /// usuario corrigió a la IA.
+  String _buildAiAnalysisNote(GeminiAnalysisResult option, int index) {
+    final hint = userHint.value;
+    final origin = index == 0
+        ? 'Diagnóstico principal de la IA.'
+        : 'El usuario eligió la alternativa ${index + 1} de '
+              '${diagnosisOptions.length} propuestas por la IA.';
+    final hintNote = hint == null ? '' : ' Aclaración del usuario: "$hint".';
+    return '$origin$hintNote\n\n${option.technicalDescription}';
   }
 
   /// Guarda el reporte en SQLite con la ubicación combinada (Bloque + Piso + Ambiente).
