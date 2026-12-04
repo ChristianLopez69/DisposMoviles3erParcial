@@ -57,6 +57,7 @@ lib/
 │   ├── local_storage/   # Copia privada de las fotos
 │   └── repositories/    # Consultas SQLite con control de permisos por rol
 ├── features/
+│   ├── admin_users/     # ADMIN: activar/desactivar cuentas de estudiantes
 │   ├── auth/            # Login y registro
 │   ├── home/            # Dashboard (STUDENT: sus reportes / ADMIN: todos)
 │   ├── report_create/   # Foto → análisis Gemini → guardar
@@ -81,6 +82,15 @@ lib/
   ninguna sirve, toca *"Ninguna es correcta"*, escribe una aclaración corta y la
   foto se vuelve a analizar con esa pista. En `ai_analysis` queda registrado si
   el usuario eligió una alternativa o corrigió a la IA, para que el ADMIN lo vea.
+- **Sesión:** al iniciar sesión se recuerda el usuario (tabla `app_session`,
+  base de datos v2). Al reabrir la app entra directo a su panel; *Cerrar sesión*
+  la olvida.
+- **Cuentas:** el ADMIN puede desactivar o reactivar estudiantes desde el ícono
+  de cuentas del panel. Una cuenta desactivada no puede iniciar sesión, pero sus
+  reportes se conservan.
+- **Contraseñas:** mínimo 6 caracteres al registrarse.
+- **Borrado de reportes:** el STUDENT solo puede borrar sus reportes mientras
+  están `PENDIENTE`; el ADMIN puede borrar cualquiera.
 - **Categorías:** hay una sola lista oficial, `ReportCategories` en
   `core/constants/report_constants.dart`.
 - **Fotos:** se copian al almacenamiento privado al elegirlas; si se descarta
@@ -103,9 +113,12 @@ Flujo manual recomendado:
    probable" y luego probar *"Ninguna es correcta"* con una aclaración.
 3. Probar una foto que no sea un problema (selfie, comida): debe rechazarse.
 4. Descartar un borrador con foto y confirmar que se elimina.
-5. Entrar como ADMIN: ver todos los reportes, cambiar estados
+5. Entrar como ADMIN: ver todos los reportes y quién los creó, cambiar estados
    (`PENDIENTE` → `EN_REVISION` → `RESUELTO`) y eliminar uno.
-6. Abrir el detalle de un reporte ajeno como STUDENT: debe rechazarse.
+6. Como ADMIN, desactivar un estudiante y comprobar que ya no puede entrar.
+7. Registrarse con una contraseña de 5 caracteres: debe pedir mínimo 6.
+8. Cerrar la app sin cerrar sesión y volver a abrirla: debe entrar directo.
+9. Abrir el detalle de un reporte ajeno como STUDENT: debe rechazarse.
 
 ## Trabajo en grupo (GitHub)
 

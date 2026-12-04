@@ -2,7 +2,7 @@
     <!-- El análisis IA usa HTTP(S) hacia el backend intermediario en todos los builds. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="proyectofinaxd"
+        android:label="Campus Pulse"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
