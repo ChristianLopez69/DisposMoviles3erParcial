@@ -1,181 +1,109 @@
-<<<<<<< HEAD
-# Campus Pulse — Fases 1 y 2
+# Campus Pulse — Dispositivos Móviles (3er parcial)
 
-Base modular de una aplicación Flutter para reportar problemas del campus con
-fotografías, autenticación local y servicios preparados para el backend
-intermediario de análisis.
+App Flutter para que la comunidad de la UCB reporte problemas del campus
+(infraestructura, eléctrico, plomería, limpieza, etc.) con una fotografía.
+Gemini analiza la foto y propone título, categoría, urgencia y descripción
+técnica; el reporte se guarda localmente en SQLite y un ADMIN gestiona su
+estado.
+
+La app necesita internet para el análisis con IA: es una plataforma de apoyo
+a la universidad, igual que sus sistemas actuales.
+
+## Configuración (cada integrante, una sola vez)
+
+1. Instala dependencias:
+
+   ```powershell
+   flutter pub get
+   ```
+
+2. Copia `env.example.json` como `env.json` en la raíz del proyecto y
+   completa tus valores:
+
+   ```json
+   {
+     "GEMINI_API_KEY": "tu-clave-de-google-ai-studio",
+     "BOOTSTRAP_ADMIN_EMAIL": "admin@ucb.edu.bo",
+     "BOOTSTRAP_ADMIN_PASSWORD": "una-clave-de-prueba"
+   }
+   ```
+
+   La clave se obtiene gratis en <https://aistudio.google.com/apikey>.
+   `env.json` está en `.gitignore`: **nunca lo subas a GitHub**.
+
+3. Ejecuta:
+   - **VS Code:** `F5` (usa la configuración *Campus Pulse* de
+     `.vscode/launch.json`, que ya pasa `env.json`).
+   - **Terminal:**
+
+     ```powershell
+     flutter run --dart-define-from-file=env.json
+     ```
+
+El ADMIN se crea solo en la primera ejecución (si ya existe uno, no se
+modifica). Si cambias sus credenciales después, desinstala la app o borra
+`campus_pulse.db` para que se vuelva a crear.
 
 ## Estructura de `lib/`
 
 ```text
 lib/
-├── controllers/                  # Reservado para controladores transversales
 ├── core/
-│   ├── constants/                # Configuración, roles, estados, tablas y rutas
-│   ├── theme/                    # Paleta, tipografía y ThemeData retrofuturistas
-│   └── utils/                    # Hash de contraseña y utilidades compartidas
+│   ├── constants/       # Configuración, roles, estados, urgencias, categorías, tablas
+│   ├── theme/           # Colores, tipografía y ThemeData
+│   └── utils/           # Hash de contraseñas (SHA-256 + sal)
 ├── data/
-│   ├── database/                 # SQLite, esquema, migraciones y seed de ADMIN
-│   └── local_storage/            # Fotografías en almacenamiento privado
+│   ├── database/        # SQLite: esquema, seed del ADMIN, factory para escritorio
+│   ├── local_storage/   # Copia privada de las fotos
+│   └── repositories/    # Consultas SQLite con control de permisos por rol
 ├── features/
-│   ├── auth/                     # Registro, login, controlador y binding
-│   └── reports/                  # Módulo de reportes (futuro)
-├── models/                       # UserModel y ProblemReportModel
-├── routes/                       # Rutas GetX, guards y binding global
-├── services/                     # Sesión, fotos y backend intermediario
-└── shared/                       # Componentes reutilizables (futuros)
+│   ├── auth/            # Login y registro
+│   ├── home/            # Dashboard (STUDENT: sus reportes / ADMIN: todos)
+│   ├── report_create/   # Foto → análisis Gemini → guardar
+│   └── report_detail/   # Detalle, cambio de estado (ADMIN) y borrado
+├── models/              # UserModel y ProblemReportModel
+├── routes/              # Rutas GetX, RoleGuard y binding global
+├── services/            # Sesión, fotos y cliente de Gemini
+└── shared/widgets/      # Componentes reutilizables
 ```
 
-## Inicialización local
+## Cómo funciona
 
-`AppDatabase.initialize` crea el esquema SQLite y acepta
-`BootstrapAdminCredentials` opcionales. Para crear el primer ADMIN, el punto de
-composición de la aplicación debe inyectar credenciales locales; no hay una
-contraseña predeterminada en el código. Si ya existe un ADMIN, el seed no
-sobrescribe su cuenta. `createUser` solo admite el rol `STUDENT`.
+- **Roles:** el registro público crea solo cuentas `STUDENT`. El `ADMIN` sale
+  de `env.json`. `RoleGuard` protege las rutas y los repositorios vuelven a
+  validar permisos (un STUDENT no puede leer ni borrar reportes ajenos).
+- **Análisis IA:** `GeminiBackendService` consulta los modelos disponibles para
+  la clave, envía la foto a la API de Gemini y exige un JSON con `title`,
+  `category`, `urgency` y `technicalDescription`. Si la foto no muestra un
+  problema del campus, Gemini la rechaza y se muestra el motivo.
+- **Categorías:** hay una sola lista oficial, `ReportCategories` en
+  `core/constants/report_constants.dart`.
+- **Fotos:** se copian al almacenamiento privado al elegirlas; si se descarta
+  el borrador se eliminan. Al borrar un reporte se elimina primero el registro
+  y después la foto.
+- **Escritorio:** en Windows/Linux/macOS `main()` activa `sqflite_common_ffi`.
 
-Las imágenes se copian con `ImageLocalStorage.savePickedImage` y el modelo
-guarda la ruta devuelta. Antes de borrar un reporte se debe coordinar también la
-eliminación de su imagen con `deleteImage`; la utilidad rechaza rutas fuera de
-la carpeta privada.
-
-## Verificación de la base de Fase 1
-
-- Ejecutar `flutter analyze` y `flutter test`.
-- Probar en dispositivos Android/iOS la apertura de SQLite, claves foráneas,
-  seed idempotente y selección/copia/eliminación de fotos.
-- Confirmar la política de credenciales para provisionar el ADMIN y el flujo de
-  cambio o recuperación de contraseña.
-- Definir contratos funcionales para categorías, urgencias, estados y tipos de
-  reportante antes de implementar formularios y servicios.
-- Revisar permisos de cámara/galería, almacenamiento disponible y tratamiento
-  de errores en los flujos de UI.
-
-## Fase 2 — autenticación y servicios locales
-
-### Módulos añadidos
-
-```text
-lib/
-├── data/repositories/            # Consultas SQLite y permisos de datos
-├── features/auth/
-│   ├── bindings/                 # Inyección del controlador de autenticación
-│   ├── controllers/              # Estado reactivo, login, registro y logout
-│   └── pages/                    # Login, registro y marco visual compartido
-├── routes/                       # Rutas GetX, guards, binding y destinos provisionales
-└── services/                     # Sesión, fotos y cliente HTTP intermediario
-```
-
-`main()` inicializa `sqflite_common_ffi` en Windows, Linux y macOS antes de
-abrir SQLite. En Android/iOS se conserva el factory nativo de `sqflite`.
-
-### Provisionar el ADMIN local de prueba
-
-El registro público crea solo `STUDENT`. Para sembrar un ADMIN en una instalación
-nueva de desarrollo, pasa ambas variables en una ejecución local controlada:
+## Pruebas
 
 ```powershell
-flutter run --dart-define=BOOTSTRAP_ADMIN_EMAIL=<identificador-local> --dart-define=BOOTSTRAP_ADMIN_PASSWORD=<clave-local-de-prueba>
+flutter analyze
+flutter test
 ```
 
-Los valores de `--dart-define` quedan incorporados al binario, así que este
-mecanismo es solo para desarrollo/pruebas: no uses credenciales reales ni
-distribuyas ese build. Si ya hay un ADMIN, el seed no cambia sus credenciales.
-Sin las dos variables, la app informa que no se sembró una cuenta ADMIN y el
-registro de STUDENT permanece disponible.
+Flujo manual recomendado:
 
-### Contrato del backend de análisis
+1. Registrar un STUDENT, crear un reporte con foto y análisis IA, y verlo en el
+   dashboard.
+2. Probar una foto que no sea un problema (selfie, comida): debe rechazarse.
+3. Descartar un borrador con foto y confirmar que se elimina.
+4. Entrar como ADMIN: ver todos los reportes, cambiar estados
+   (`PENDIENTE` → `EN_REVISION` → `RESUELTO`) y eliminar uno.
+5. Abrir el detalle de un reporte ajeno como STUDENT: debe rechazarse.
 
-`GeminiBackendService` envía multipart `POST <baseUrl>/reports/analyze` al
-endpoint intermediario configurado con `GEMINI_BACKEND_BASE_URL`. El formulario
-contiene `image` y, opcionalmente, `location` y `context`. El backend debe
-responder JSON con strings no vacíos `title`, `category`, `urgency` y
-`technicalDescription` (también se acepta el objeto dentro de `data`). Flutter
-no incluye una clave Gemini ni llama directamente al proveedor.
+## Trabajo en grupo (GitHub)
 
-### Flujo manual antes de Fase 3
-
-1. En instalación limpia con credenciales de prueba inyectadas, confirmar que
-   se crea un ADMIN y reiniciar para verificar que el seed no sobrescribe la
-   cuenta.
-2. Desde login, abrir registro e intentar enviar campos vacíos: deben aparecer
-   errores de requerido; un identificador de texto libre debe aceptarse sin
-   validar formato o dominio de correo.
-3. Registrar un STUDENT, comprobar la redirección al destino provisional y
-   cerrar sesión.
-4. Iniciar sesión con ese STUDENT; comprobar contraseña incorrecta y correcta,
-   y confirmar que el registro no permite solicitar rol ADMIN.
-5. Iniciar sesión con el ADMIN provisionado y comprobar la ruta administrativa.
-6. Navegar directamente a una ruta protegida sin sesión y con un rol no
-   autorizado: debe redirigir a login o al destino permitido.
-7. Probar cámara/galería y cancelación en dispositivo. El análisis IA requiere
-   un backend intermediario disponible; verificar por separado timeout, HTTP no
-   exitoso y respuesta JSON mal formada.
-
-## Fase 3 — dashboard y ciclo de vida de reportes
-
-### Módulos finales
-
-```text
-lib/
-├── features/home/
-│   ├── bindings/home_binding.dart
-│   ├── controllers/home_controller.dart
-│   └── pages/home_page.dart
-├── features/report_create/
-│   ├── bindings/create_report_binding.dart
-│   ├── controllers/create_report_controller.dart
-│   └── pages/create_report_page.dart
-├── features/report_detail/
-│   ├── bindings/report_detail_binding.dart
-│   ├── controllers/report_detail_controller.dart
-│   └── pages/report_detail_page.dart
-└── shared/widgets/report_card.dart
-```
-
-Los controladores publican valores Rx que las páginas consumen mediante `Obx`.
-El dashboard usa `ReportRepository` para cargar todos los registros solo con
-`ADMIN` y filtra por cuenta para `STUDENT`. Al volver de crear o abrir un detalle,
-recarga la lista para reflejar cualquier alta o cambio de estado.
-
-La selección de cámara/galería se copia al almacenamiento privado de inmediato.
-Al guardar, el registro SQLite conserva la ruta de esa copia; al descartar un
-borrador se elimina esa foto; al eliminar un reporte se intenta borrar la foto
-antes de borrar la fila. Si la escritura SQLite falla después de borrar la foto,
-la interfaz informa del estado parcial en vez de ocultarlo.
-
-El análisis es opcional: solo se ejecuta mediante `GeminiBackendService` hacia
-`GEMINI_BACKEND_BASE_URL`. Sin backend configurado o disponible, se puede seguir
-completando y guardando el formulario manualmente.
-
-### Guía de pruebas funcionales end-to-end
-
-1. **STUDENT:** en una instalación limpia, registrar una cuenta con un
-   identificador de texto libre; iniciar sesión y confirmar el dashboard con
-   conteos activos/resueltos y sin reportes de otras cuentas.
-2. **Crear reporte manual:** abrir `NUEVO REPORTE`, seleccionar/capturar foto,
-   completar ubicación, título, categoría, urgencia y descripción, guardar y
-   comprobar la tarjeta en el feed. Abrir el detalle, volver y verificar que se
-   conserva el reporte.
-3. **Cancelar borrador:** elegir foto y cancelar con el botón o navegación atrás;
-   confirmar el descarte. Verificar que la copia privada ya no existe.
-4. **Análisis IA:** configurar un backend intermediario y revisar que la
-   solicitud multipart incluye la foto, ubicación y contexto; confirmar que los
-   campos sugeridos siguen editables. Probar backend sin conexión, timeout,
-   HTTP no exitoso y JSON inválido, y comprobar que el formulario manual sigue
-   funcionando.
-5. **ADMIN:** provisionar el ADMIN de prueba en una instalación nueva, iniciar
-   sesión y comprobar el feed global, contadores y filtros por estado/urgencia.
-6. **Gestión:** abrir un reporte de STUDENT, cambiar su estado entre
-   `PENDIENTE`, `EN_REVISION` y `RESUELTO`; volver al dashboard y confirmar
-   contadores y badge actualizados.
-7. **Borrado físico:** desde ADMIN o desde la cuenta propietaria, confirmar
-   eliminación del reporte. Verificar que desaparece de SQLite/listados y que
-   también deja de existir el archivo privado de imagen.
-8. **Control de acceso:** intentar abrir directamente un detalle de otro
-   estudiante; la consulta debe rechazarse. Confirmar que solo ADMIN puede
-   cambiar estados y que el logout vuelve a login.
-=======
-# DisposMoviles3erParcial
-chavales este es el proyecto de dispos moviles xd
->>>>>>> 8fbc2760672b56c796c1678655ca9875aff2265c
+- Trabaja en una rama propia (`git checkout -b feature/lo-que-haces`) y abre
+  un Pull Request hacia `main`.
+- Antes de subir: `flutter analyze` y `flutter test` sin errores.
+- Si un merge deja marcas `<<<<<<<`, `=======` o `>>>>>>>`, resuélvelas antes
+  de hacer commit.

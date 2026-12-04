@@ -82,15 +82,7 @@ class CreateReportController extends GetxController {
     'Bloque G',
   ];
 
-  static const List<String> categories = <String>[
-    'Infraestructura',
-    'Eléctrico',
-    'Limpieza',
-    'Mobiliario',
-    'Equipos/TI',
-    'Seguridad',
-    'Otro',
-  ];
+  static const List<String> categories = ReportCategories.values;
 
   static const List<String> urgencies = ReportUrgencies.values;
 

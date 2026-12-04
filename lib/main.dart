@@ -1,19 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-
 import 'core/constants/app_config.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'data/database/app_database.dart';
 import 'data/database/bootstrap_admin_credentials.dart';
+import 'data/database/database_factory_initializer.dart';
 import 'routes/app_pages.dart';
 import 'routes/initial_binding.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final database = AppDatabase();
 
   try {
+    // En Windows/Linux/macOS sqflite necesita el factory FFI antes de abrir
+    // la base; en Android/iOS no hace nada.
+    initializeDatabaseFactoryForCurrentPlatform();
+    final database = AppDatabase();
+
     final adminEmail = AppConfig.bootstrapAdminEmail;
     final adminPassword = AppConfig.bootstrapAdminPassword;
     if (adminEmail.isNotEmpty != adminPassword.isNotEmpty) {
@@ -29,8 +33,8 @@ Future<void> main() async {
     await database.initialize(bootstrapAdmin: bootstrapAdmin);
     if (bootstrapAdmin == null) {
       debugPrint(
-        'ADMIN no provisionado: proporciona las dos variables '
-        'BOOTSTRAP_ADMIN_* en un entorno local controlado.',
+        'ADMIN no provisionado: define BOOTSTRAP_ADMIN_EMAIL y '
+        'BOOTSTRAP_ADMIN_PASSWORD en env.json.',
       );
     }
 

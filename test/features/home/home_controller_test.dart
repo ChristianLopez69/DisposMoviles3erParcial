@@ -20,7 +20,7 @@ void main() {
     status: 'PENDIENTE',
     urgency: 'ALTA',
     location: 'Bloque B - Aula 204',
-    category: 'Eléctrico',
+    category: 'Eléctrico e Iluminación',
     now: now,
   );
   final anotherReport = _report(
@@ -38,7 +38,7 @@ void main() {
     status: 'EN_REVISION',
     urgency: 'MEDIA',
     location: 'Aula 205, Bloque B',
-    category: 'Eléctrico',
+    category: 'Eléctrico e Iluminación',
     now: now,
   );
 
@@ -87,7 +87,7 @@ void main() {
       expect(controller.countByStatus('RESUELTO'), 1);
       expect(controller.mostReportedLocations.first.label, 'Bloque B');
       expect(controller.mostReportedLocations.first.count, 2);
-      expect(controller.mostCommonProblemTypes.first.label, 'Eléctrico');
+      expect(controller.mostCommonProblemTypes.first.label, 'Eléctrico e Iluminación');
       expect(controller.mostCommonProblemTypes.first.count, 2);
       expect(controller.visibleReports.map((report) => report.id), <String>[
         studentReport.id,

@@ -20,3 +20,33 @@ class ReportUrgencies {
 
   static const List<String> values = <String>[low, medium, high, critical];
 }
+
+/// Categorías de problemas del campus. Es la única lista oficial: la usan el
+/// prompt de Gemini, la normalización de su respuesta y el formulario.
+class ReportCategories {
+  ReportCategories._();
+
+  static const String infrastructure = 'Infraestructura';
+  static const String electrical = 'Eléctrico e Iluminación';
+  static const String plumbing = 'Plomería / Agua';
+  static const String furniture = 'Mobiliario';
+  static const String equipment = 'Equipos / TI';
+  static const String locksAndWindows = 'Cerraduras y Ventanas';
+  static const String climate = 'Climatización / Ventilación';
+  static const String cleaning = 'Limpieza';
+  static const String greenAreas = 'Áreas Verdes';
+  static const String safety = 'Seguridad y Accesibilidad';
+
+  static const List<String> values = <String>[
+    infrastructure,
+    electrical,
+    plumbing,
+    furniture,
+    equipment,
+    locksAndWindows,
+    climate,
+    cleaning,
+    greenAreas,
+    safety,
+  ];
+}

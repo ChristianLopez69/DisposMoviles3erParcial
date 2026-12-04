@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -112,30 +110,29 @@ class ReportDetailController extends GetxController {
     if (loadedReport == null || requester == null || isDeleting.value) return;
 
     isDeleting.value = true;
-    var imageWasDeleted = false;
     try {
-      final imagePath = loadedReport.imagePath;
-      if (imagePath != null && await _imageService.imageExists(imagePath)) {
-        imageWasDeleted = await _imageService.deleteImage(imagePath);
-        if (!imageWasDeleted) {
-          throw const FileSystemException(
-            'No se pudo eliminar la foto privada; el reporte se conserva.',
-          );
-        }
-      }
-
+      // Primero se borra el registro: si SQLite falla, el reporte queda
+      // intacto con su foto. Recién después se limpia el archivo.
       await _reportRepository.deleteReport(
         reportId: loadedReport.id,
         requester: requester,
       );
+
+      final imagePath = loadedReport.imagePath;
+      if (imagePath != null) {
+        try {
+          if (await _imageService.imageExists(imagePath)) {
+            await _imageService.deleteImage(imagePath);
+          }
+        } on Object catch (error) {
+          // El reporte ya no existe; una foto huérfana no bloquea al usuario.
+          debugPrint('No se pudo borrar la foto $imagePath: $error');
+        }
+      }
+
       report.value = null;
       Get.back<bool>(result: true);
     } on ReportRepositoryException catch (error) {
-      final message = imageWasDeleted
-          ? 'La foto se eliminó, pero el registro no: ${error.message}'
-          : error.message;
-      _showError(message);
-    } on FileSystemException catch (error) {
       _showError(error.message);
     } finally {
       isDeleting.value = false;

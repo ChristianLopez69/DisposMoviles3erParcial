@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:path/path.dart' as path;
 
 import '../core/constants/app_config.dart';
+import '../core/constants/report_constants.dart';
 
 class GeminiAnalysisResult {
   const GeminiAnalysisResult({
@@ -47,18 +48,7 @@ class GeminiBackendService {
 
   List<String>? _cachedModels;
 
-  static const List<String> campusCategories = <String>[
-    'Infraestructura',
-    'Eléctrico e Iluminación',
-    'Plomería / Agua',
-    'Mobiliario',
-    'Equipos / TI',
-    'Cerraduras y Ventanas',
-    'Climatización / Ventilación',
-    'Limpieza',
-    'Áreas Verdes',
-    'Seguridad y Accesibilidad',
-  ];
+  static const List<String> campusCategories = ReportCategories.values;
 
   Future<List<String>> _obtenerModelosActivos(String key) async {
     if (_cachedModels != null && _cachedModels!.isNotEmpty) {
@@ -78,7 +68,7 @@ class GeminiBackendService {
 
     final listaRaw = (body['models'] as List?) ?? <Object?>[];
     final compatibles = listaRaw
-        .whereType()
+        .whereType<Map<dynamic, dynamic>>()
         .where((m) {
           final metodos = List<String>.from(
             (m['supportedGenerationMethods'] as List?) ?? <String>[],
@@ -123,7 +113,8 @@ class GeminiBackendService {
     final cleanKey = _apiKey.trim();
     if (cleanKey.isEmpty) {
       throw const GeminiBackendException(
-        'Falta configurar GEMINI_API_KEY en app_config.dart.',
+        'Falta GEMINI_API_KEY. Cópiala en env.json y ejecuta con '
+        '--dart-define-from-file=env.json.',
       );
     }
 
@@ -189,7 +180,10 @@ Responde SOLO con un JSON válido (sin markdown ni texto extra) con estas claves
         ],
         'generationConfig': <String, Object>{
           'temperature': 0.2,
-          'maxOutputTokens': 512,
+          // Los modelos con "thinking" gastan tokens antes de responder; con
+          // 512 la respuesta podía cortarse y llegar vacía o con JSON roto.
+          'maxOutputTokens': 2048,
+          'responseMimeType': 'application/json',
         },
       };
 
@@ -304,22 +298,21 @@ Responde SOLO con un JSON válido (sin markdown ni texto extra) con estas claves
       );
     }
 
-    String readField(String key, String fallback) {
+    String readField(String key) {
       final value = parsed[key];
       if (value is String && value.trim().isNotEmpty) {
         return value.trim();
       }
-      return fallback;
+      throw GeminiBackendException(
+        'La IA no devolvió el campo "$key". Intenta analizar la foto otra vez.',
+      );
     }
 
     return GeminiAnalysisResult(
-      suggestedTitle: readField('title', 'Incidencia detectada en campus'),
-      category: _normalizeCategory(readField('category', 'Infraestructura')),
-      urgency: _normalizeUrgency(readField('urgency', 'MEDIA')),
-      technicalDescription: readField(
-        'technicalDescription',
-        'Se requiere inspección técnica en el área reportada.',
-      ),
+      suggestedTitle: readField('title'),
+      category: _normalizeCategory(readField('category')),
+      urgency: _normalizeUrgency(readField('urgency')),
+      technicalDescription: readField('technicalDescription'),
     );
   }
 
@@ -328,46 +321,37 @@ Responde SOLO con un JSON válido (sin markdown ni texto extra) con estas claves
     for (final item in campusCategories) {
       if (item.toLowerCase() == lower) return item;
     }
-    if (lower.contains('eléctr') ||
-        lower.contains('electr') ||
-        lower.contains('ilumin')) {
-      return 'Eléctrico e Iluminación';
+
+    // Coincidencias por palabra clave cuando Gemini no devuelve el nombre
+    // exacto. El orden importa: las más específicas van primero.
+    const keywords = <String, List<String>>{
+      ReportCategories.electrical: <String>['eléctr', 'electr', 'ilumin', 'luz'],
+      ReportCategories.plumbing: <String>['plom', 'agua', 'fuga', 'tuber'],
+      ReportCategories.climate: <String>['climat', 'ventil', 'aire acond'],
+      ReportCategories.locksAndWindows: <String>[
+        'cerrad',
+        'ventana',
+        'puerta',
+        'chapa',
+      ],
+      ReportCategories.furniture: <String>['mobil', 'silla', 'pupitre', 'mesa'],
+      ReportCategories.equipment: <String>[
+        'equipo',
+        'proyector',
+        'computad',
+        'monitor',
+        '/ ti',
+        ' ti ',
+      ],
+      ReportCategories.cleaning: <String>['limp', 'basura', 'suciedad'],
+      ReportCategories.greenAreas: <String>['verde', 'jard', 'árbol', 'arbol'],
+      ReportCategories.safety: <String>['segur', 'acces', 'extintor'],
+    };
+    final padded = ' $lower ';
+    for (final entry in keywords.entries) {
+      if (entry.value.any(padded.contains)) return entry.key;
     }
-    if (lower.contains('plom') ||
-        lower.contains('agua') ||
-        lower.contains('fuga')) {
-      return 'Plomería / Agua';
-    }
-    if (lower.contains('mobil') ||
-        lower.contains('silla') ||
-        lower.contains('pupitre')) {
-      return 'Mobiliario';
-    }
-    if (lower.contains('equip') ||
-        lower.contains('ti') ||
-        lower.contains('proyector')) {
-      return 'Equipos / TI';
-    }
-    if (lower.contains('cerrad') ||
-        lower.contains('ventana') ||
-        lower.contains('puerta')) {
-      return 'Cerraduras y Ventanas';
-    }
-    if (lower.contains('climat') ||
-        lower.contains('ventil') ||
-        lower.contains('aire')) {
-      return 'Climatización / Ventilación';
-    }
-    if (lower.contains('limp') || lower.contains('basura')) {
-      return 'Limpieza';
-    }
-    if (lower.contains('verde') || lower.contains('jard')) {
-      return 'Áreas Verdes';
-    }
-    if (lower.contains('segur') || lower.contains('acces')) {
-      return 'Seguridad y Accesibilidad';
-    }
-    return 'Infraestructura';
+    return ReportCategories.infrastructure;
   }
 
   String _normalizeUrgency(String raw) {

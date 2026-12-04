@@ -24,7 +24,8 @@ void main() {
             'content': <String, Object>{
               'parts': <Object>[
                 <String, Object>{
-                  'text': jsonEncode(<String, String>{
+                  'text': jsonEncode(<String, Object>{
+                    'isValidIncident': true,
                     'title': 'Fuga de agua',
                     'category': 'Infraestructura',
                     'urgency': 'ALTA',
@@ -122,18 +123,29 @@ class _StubAdapter implements HttpClientAdapter {
   final String responseBody;
   RequestOptions? lastRequest;
 
+  /// Respuesta simulada de GET /v1beta/models con un modelo compatible.
+  static final String _modelsBody = jsonEncode(<String, Object>{
+    'models': <Object>[
+      <String, Object>{
+        'name': 'models/gemini-test-flash',
+        'supportedGenerationMethods': <String>['generateContent'],
+      },
+    ],
+  });
+
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) async {
-    lastRequest = options;
     if (requestStream != null) {
       await requestStream.drain<void>();
     }
+    final isModelList = options.method == 'GET';
+    if (!isModelList) lastRequest = options;
     return ResponseBody.fromString(
-      responseBody,
+      isModelList ? _modelsBody : responseBody,
       200,
       headers: <String, List<String>>{
         Headers.contentTypeHeader: <String>[Headers.jsonContentType],

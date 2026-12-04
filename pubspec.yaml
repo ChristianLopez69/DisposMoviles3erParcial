@@ -1,5 +1,5 @@
 name: proyectofinaxd
-description: "A new Flutter project."
+description: "Campus Pulse: reportes de problemas del campus UCB con análisis de fotos por IA (Gemini)."
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -15,7 +15,7 @@ dependencies:
   path_provider: ^2.1.5 # Obtiene directorios privados de la aplicación para archivos locales.
   path: ^1.9.1 # Construye y normaliza rutas de archivos de forma multiplataforma.
   image_picker: ^1.2.0 # Permite seleccionar o capturar fotografías desde el dispositivo.
-  dio: ^5.9.0 # Cliente HTTP para el backend intermediario de análisis IA.
+  dio: ^5.9.0 # Cliente HTTP para la API de Gemini.
   crypto: ^3.0.6 # Genera hashes SHA-256 y bytes aleatorios para sales.
 
 dev_dependencies:

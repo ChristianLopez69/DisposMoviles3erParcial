@@ -58,7 +58,7 @@ void main() {
       title: 'Luz dañada',
       description: 'La luminaria del pasillo no enciende.',
       location: 'Bloque B - Aula 204',
-      category: 'Eléctrico',
+      category: 'Eléctrico e Iluminación',
       urgency: ReportUrgencies.high,
       status: ReportStatuses.pending,
       imagePath: privateImagePath,
