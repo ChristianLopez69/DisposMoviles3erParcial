@@ -62,7 +62,7 @@ void main() {
         contains('generativelanguage.googleapis.com'),
       );
       expect(
-        adapter.lastRequest?.uri.queryParameters['key'],
+        adapter.lastRequest?.headers['x-goog-api-key'],
         'AIzaSyTestKey123',
       );
     });

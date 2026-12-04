@@ -37,8 +37,8 @@ class GeminiBackendService {
   GeminiBackendService({
     Dio? dio,
     String? apiKey,
-    Duration connectTimeout = const Duration(seconds: 15),
-    Duration receiveTimeout = const Duration(seconds: 35),
+    Duration connectTimeout = const Duration(seconds: 10),
+    Duration receiveTimeout = const Duration(seconds: 30),
   }) : _apiKey = apiKey ?? AppConfig.geminiApiKey,
        _dio =
            dio ??
@@ -46,7 +46,7 @@ class GeminiBackendService {
              BaseOptions(
                connectTimeout: connectTimeout,
                receiveTimeout: receiveTimeout,
-               sendTimeout: const Duration(seconds: 35),
+               sendTimeout: const Duration(seconds: 30),
                headers: const <String, String>{
                  'Content-Type': 'application/json',
                  'Accept': 'application/json',
@@ -60,6 +60,12 @@ class GeminiBackendService {
 
   List<String>? _cachedModels;
 
+  /// Modelos distintos que se prueban como máximo si Gemini está saturado.
+  static const int maxModelAttempts = 3;
+
+  /// Tiempo total tras el cual ya no se prueba otro modelo.
+  static const Duration maxTotalWait = Duration(seconds: 45);
+
   /// Cantidad máxima de diagnósticos alternativos que se muestran.
   static const int maxAlternatives = 2;
 
@@ -70,9 +76,11 @@ class GeminiBackendService {
       return _cachedModels!;
     }
 
-    final urlModelos =
-        'https://generativelanguage.googleapis.com/v1beta/models?key=$key';
-    final res = await _dio.get<Object?>(urlModelos);
+    const urlModelos = 'https://generativelanguage.googleapis.com/v1beta/models';
+    final res = await _dio.get<Object?>(
+      urlModelos,
+      options: _authOptions(key),
+    );
 
     final body = res.data is String ? jsonDecode(res.data as String) : res.data;
     if (body is! Map) {
@@ -94,7 +102,12 @@ class GeminiBackendService {
               !nombre.contains('vision') &&
               !nombre.contains('embedding') &&
               !nombre.contains('thinking') &&
-              !nombre.contains('image');
+              !nombre.contains('image') &&
+              !nombre.contains('tts') &&
+              !nombre.contains('audio') &&
+              !nombre.contains('live') &&
+              !nombre.contains('robotics') &&
+              !nombre.contains('computer-use');
         })
         .map((m) => m['name'].toString().replaceFirst('models/', ''))
         .toList();
@@ -105,19 +118,36 @@ class GeminiBackendService {
       );
     }
 
+    // Primero los modelos más nuevos (los proyectos nuevos no siempre tienen
+    // acceso a versiones viejas); dentro de una versión, flash antes que
+    // flash-lite y que pro.
     compatibles.sort((a, b) {
-      int score(String m) {
-        if (m.contains('flash-lite')) return 0;
-        if (m.contains('2.5-flash')) return 1;
-        if (m.contains('flash')) return 2;
-        return 3;
-      }
-
-      return score(a).compareTo(score(b));
+      final byVersion = _modelVersion(b).compareTo(_modelVersion(a));
+      if (byVersion != 0) return byVersion;
+      return _modelTier(a).compareTo(_modelTier(b));
     });
 
     _cachedModels = compatibles;
     return compatibles;
+  }
+
+  /// La clave va en el encabezado `x-goog-api-key`, como indica la
+  /// documentación oficial. Funciona con claves `AIza...` y con las nuevas
+  /// claves de autenticación `AQ....` que genera AI Studio.
+  Options _authOptions(String key) =>
+      Options(headers: <String, String>{'x-goog-api-key': key});
+
+  /// Extrae la versión del nombre del modelo, ej. `gemini-2.5-flash` → 2.5.
+  static double _modelVersion(String model) {
+    final match = RegExp(r'gemini-(\d+(?:\.\d+)?)').firstMatch(model);
+    return double.tryParse(match?.group(1) ?? '') ?? 0;
+  }
+
+  static int _modelTier(String model) {
+    if (model.contains('preview') || model.contains('exp')) return 3;
+    if (model.contains('flash-lite')) return 1;
+    if (model.contains('flash')) return 0;
+    return 2;
   }
 
   Future<GeminiAnalysisResult> analyzeImage({
@@ -227,25 +257,33 @@ vacía.
       };
 
       DioException? lastTransientError;
-      final maxIntentos = modelos.length > 4 ? 4 : modelos.length;
+      final maxIntentos = modelos.length > maxModelAttempts
+          ? maxModelAttempts
+          : modelos.length;
+      final stopwatch = Stopwatch()..start();
 
       for (int i = 0; i < maxIntentos; i++) {
         final modeloActual = modelos[i];
         final url =
-            'https://generativelanguage.googleapis.com/v1beta/models/$modeloActual:generateContent?key=$cleanKey';
+            'https://generativelanguage.googleapis.com/v1beta/models/$modeloActual:generateContent';
 
         try {
-          final response = await _dio.post<Object?>(url, data: payload);
+          final response = await _dio.post<Object?>(
+            url,
+            data: payload,
+            options: _authOptions(cleanKey),
+          );
           return _parseGeminiResponse(response.data);
         } on DioException catch (error) {
           final status = error.response?.statusCode;
-          final isTimeout =
-              error.type == DioExceptionType.receiveTimeout ||
-              error.type == DioExceptionType.connectionTimeout;
+          // Solo se prueba otro modelo si este respondió rápido que está
+          // saturado o no existe. Un timeout o falta de internet se informa
+          // de inmediato: reintentar solo haría esperar más al usuario.
           final isRetryable =
-              isTimeout || status == 503 || status == 429 || status == 404;
+              status == 503 || status == 429 || status == 404 || status == 403;
+          final hasTimeLeft = stopwatch.elapsed < maxTotalWait;
 
-          if (isRetryable && i < maxIntentos - 1) {
+          if (isRetryable && hasTimeLeft && i < maxIntentos - 1) {
             lastTransientError = error;
             continue;
           }
@@ -466,8 +504,14 @@ vacía.
         ? (error.response?.data['error']?['message']?.toString() ?? '')
         : '';
 
-    if (status == 400 || status == 403) {
-      return 'API Key rechazada ($status): ${apiMsg.isNotEmpty ? apiMsg : 'Verifica tus permisos.'}';
+    if (status == 401 || status == 403) {
+      return 'La clave de Gemini fue rechazada ($status). Revisa que '
+          'GEMINI_API_KEY en env.json esté completa y vuelve a compilar.'
+          '${apiMsg.isNotEmpty ? '\n$apiMsg' : ''}';
+    }
+    if (status == 400) {
+      return 'Gemini rechazó la solicitud (400). '
+          '${apiMsg.isNotEmpty ? apiMsg : 'Intenta con otra foto.'}';
     }
     if (status == 429) {
       return 'Se alcanzó el límite de consultas por minuto. Intenta en unos segundos.';
